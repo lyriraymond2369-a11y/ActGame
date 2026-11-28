@@ -54,7 +54,8 @@
 | EndPerfectDodge  | /                                     | /                      | 完美闪避收尾：若仍在无敌则关无敌并补一段尾巴。由 Combat 调用 |
 | ReceiveExecutionDamage | float（HealthPercent）   | bool（bDead）          | 处决/投技专用伤害：按 MaxHealth × HealthPercent 直扣，不走防御减免；生命值变化后广播 OnHealthChanged |
 | GetHealthPercent | /                                   | float（0~1）            | 当前血量比例，供 HUD 等 UI 层读取（不暴露原始值）             |
-| GetPosturePercent| /                                   | float（0~1）            | 当前架势比例，供 HUD 等 UI 层读取（不暴露原始值）             |  | /                                    | /                      | 完美闪避收尾：若仍在无敌则关无敌并补一段尾巴。由 Combat 调用 |
+| GetPosturePercent| /                                   | float（0~1）            | 当前架势比例，供 HUD 等 UI 层读取（不暴露原始值）             |
+| GetIsInvincible  | /                                   | bool（bInvincible）      | 当前是否处于无敌（含完美闪避尾巴）。**只读**，供调试可视化与表现层查询；写入仍只走 `SetInvincible` |  | /                                    | /                      | 完美闪避收尾：若仍在无敌则关无敌并补一段尾巴。由 Combat 调用 |
 
 `ReceiveDamage` **的四个输出含义：**
 

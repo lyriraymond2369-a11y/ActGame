@@ -12,7 +12,8 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | ---------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
 | 2026.10.3  | 初稿                   | 系统概括                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | 作者  |
 | 2026.11.26 | 攻击预警与敌人击倒 | 新增 `ANS_AttackWarning` 覆盖攻击前摇段开合，由 `BPI_CombatFeedBack.SetAttackWarning(bool)` 控制，配合 `M_PP_WarningOverlay` 整面红光+脉动、`Custom Depth` 红色描边与 `MS_AttackWarning` 预警音；新增敌人专用 `DT_EnemyReactions`（不复用玩家 `DT_Reactions`）、敌人倒地 Montage（`Start → Loop → End`）、`AN_Enemy_KnockDownLoopStart`、`BTT_PlayEnemyKnockDown`；`BPI_AttackTrace` 新增无返回值事件 `PlayEnemyKnockDown` 与 `OnKnockDownLoopStarted`；敌人受击结果统一从 `BPC_Attribute.OnDamageApplied` 事件分发器获取，`BreakPosture` → `AI_TryEnterState(KnockDown)`，倒地期间禁止幂等；`ReliefPosture` → `AI_ReturnToInitialState`；死亡优先于击倒，死亡时清理倒地 Timer，不回流 Chase/Idle；接口数 125 → 127（Attribute 18→20，CombatFeedBack 10→12，AttackTrace 6→8） | 作者  |
-| 2026.11.28 | 战斗调试可视化 | 攻击判定体调试绘制：`BPC_Combat`（TraceTypeQuery3）与 `BPC_AttackTrace`（TraceTypeQuery4）的 `Box Trace Multi` 四个调试引脚改为 `Draw Debug Type = For Duration` / `Draw Time = 0.1` / `Trace Color = 红` / `Trace Hit Color = 黄`，凭框是否出现区分「距离不够 / 窗口没开 / 判定体配错」；新增只读观察组件 `BPC_CombatDebug`（挂 `BP_Player` 与 `BP_EnemyBase`，不挂 CharacterBase），BeginPlay 经 `Does Implement Interface` + 接口消息缓存组件引用，Tick 仅在 `bEnableDebug` 为真时绘制灰色受击盒并按 0.2 秒节流打印状态角标；新增 `docs/13-combat-debug.md`，含四阶段实现步骤与时间窗口 getter 方案（`IsInvincible` / `IsCancelWindowOpen`，未获批准暂不实现）；新增 `tools/ue_python/bootstrap_combat_debug.py` 脚手架（仅建资产与编译，其余步骤打印手工提示）；本任务不新增接口，接口总数不变 | 作者  |
+| 2026.11.28 | 敌人三招与距离选招 | 敌人从一招扩展为三招按距离选择：`E_AttackType` 追加 `Sweep` / `Lunge` 两个值；`DT_EnemyAttacks` 新增 `Sweep` 行（慢横扫，<250 距离，前摇 0.85s，HitStop 明显更重，原地）；`BPI_AttackTrace.AttackByType` 增加行名输入 `RowName`，选项 A（改签名不新增接口），`BPC_AttackTrace` 按行名播放攻击，判定 Extent 暂仍取角色 HitBox 半尺寸；`BT_EnemyBase` Selector 下按距离区间互斥分支：Sweep 距离 ≤ 125，Common 距离 125~350；`BTS_UpdateAIState` 进入 Attack 的总距离阈值由 `AttackDistance` 调整到 350；`Common` 族随机取行规则留待后续；阶段一只实现 Sweep 打中链路，处决/弹反挂钩不进阶段一；接口数不变，保持 128 | 作者  |
+| 2026.11.28 | 无敌与取消窗口查询接口 | 新增 `BPI_Attribute.GetIsInvincible()` → bool，落点 `BPC_Attribute`，`Return bInvincible`（变量名在编辑器核对）；新增 `BPI_ActionState.IsCancelWindowOpen()` → bool，落点 `BPC_ActionState`，`Return bCanCancel`（变量名在编辑器核对）；两者只读，供后续手感调整读取，不改变任何写入路径；接口数 128 → 130（Attribute 20→21、ActionState 11→12） | 作者  |
 | 2026.11.26 | 击倒效果防重复触发 | `PlayHitFeedback` 的 `BreakPosture` 分支增加击倒表现防重复判断：`bKnockdownFeedbackPlayed` 为 false 时播放击倒专属表现（`MS_Knockdown_Impact` + 击倒震屏 + 击倒 FOV + 局部慢速），为 true 时降级走普通命中表现；重复 `BreakPosture` 不再重复播放击倒表现，但仍触发普通命中反馈；`BPC_ActionState.TryEnterState(KnockDown)` 与 `BPC_AI.AI_TryEnterState(KnockDown)` 在当前已是 `KnockDown` 时返回 false，不重复进入状态；收尾（`HandleKnockDownCompleted` / `OnMontageEnd` 结束任务）统一复位标记，恢复后下次击倒可正常播放；敌人死亡状态尚未设计，先不处理；新增 `BPI_CombatFeedBack.SetKnockdownFeedbackPlayed(bool)` 接口，由组件自身维护击倒表现标记；接口数 127 → 128（CombatFeedBack 12→13） | 作者  |
 | 2026.10.4  | 切换引擎                 | 转为 UE                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | 作者  |
 | 2026.10.4  | 角色控件                 | 角色控件关系图                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | 作者  |
@@ -73,7 +74,6 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 - [其他功能实现](docs/10-misc-features.md)
 - [运行导图](docs/11-run-maps.md)
 - [校对差异清单](docs/12-audit.md)
-- [战斗调试可视化](docs/13-combat-debug.md)
 
 # 注：
 
@@ -269,13 +269,13 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 接口                       | 目录                                 | 函数数 | 对应实现               |
 | ------------------------ | ---------------------------------- | --- | ------------------ |
 | BPI_CharacterBase        | Code/Interface                     | 11  | 无（纯接口，所有组件获取的统一入口） |
-| BPI_Attribute            | Code/ActorComponent/Attribute      | 20  | BPC_Attribute      |
+| BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
 | BPI_Motor                | Code/ActorComponent/Motor          | 9   | BPC_Motor          |
 | BPI_WeaponBase           | Code/Weapon                        | 3   | BP_WeaponBase      |
 | BPI_GameState            | Code/GameState                     | 3   | 待接入                |
 | BPI_Player               | Player                             | 12  | BP_Player          |
-| BPI_ActionState          | Player/Component/ActionState       | 11  | BPC_ActionState    |
+| BPI_ActionState          | Player/Component/ActionState       | 12  | BPC_ActionState    |
 | BPI_BufferInput          | Player/Component/BufferInput       | 3   | BPC_BufferInput    |
 | BPI_CameraDirector       | Player/Component/CameraDirector    | 3   | BPC_CameraDirector |
 | BPI_Combat               | Player/Component/Combat            | 10  | BPC_Combat         |
@@ -286,7 +286,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_Execution            | Player/Component/Combat            | 4   | BPC_Combat         |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 128 个接口函数。
+合计 130 个接口函数。
 
 ---
 

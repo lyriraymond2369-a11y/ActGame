@@ -56,6 +56,7 @@ BPC_CameraDirector      项目自研的相机控制组件 —— 锁定、震动
 | CanGuard        | /                       | bool          | 当前是否可以格挡（受 CD 与非受控状态约束）                   |
 | UpdateGuardCD   | float（Time）             | /             | 记录格挡退出时刻，启动格挡 CD                            |
 | ClearGuardCD    | /                       | /             | 清空格挡冷却。**仅供完美格挡调用**                       |
+| IsCancelWindowOpen | /                    | bool          | 当前取消窗口是否开启（只读）。**只写路径仍是 `SetCancelWindow`**，供调试与后续手感调整读取 |
 
 **三个转换入口的分工：**
 
