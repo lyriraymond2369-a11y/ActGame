@@ -86,14 +86,14 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 ### 事件分发器
 
-| 名字 | 输入 | 来源（蓝图类） | 作用 |
-| --- | --- | --- | --- |
-| `OnDamageApplied` | `E_HitOutCome`（HitOutCome）、`E_HitDirection`（HitDirection） | `BPC_Attribute` | 受击 / 格挡 / 破韧结算完成时广播，`BPC_Combat` 与 `BPC_AI` 订阅后分流受击处理；完美格挡、完美闪避、无敌帧、死亡不触发 |
-| `OnHealthChanged` | / | `BPC_Attribute` | 生命值变化后广播，供 HUD 等 UI 层刷新血量 |
-| `OnPostureChanged` | / | `BPC_Attribute` | 架势值变化后广播，供 HUD 等 UI 层刷新架势条 |
-| `OnPerfectBlock` | `Vector3`（HitPoint） | `BPC_Combat` | 完美格挡判定成功时广播，参数为命中点，供表现层放置火花与震屏；与 `OnDamageApplied` 相互独立 |
-| `OnPerfectDodge` | `Vector3`（HitPoint） | `BPC_Combat` | 完美闪避判定成功时广播，供反击窗口与慢速奖励表现；与 `OnDamageApplied` 相互独立 |
-| `OnMontageEnd` | / | `BPC_AttackTrace` | 敌人攻击 / 倒地蒙太奇播放结束后广播，用于结束当前 BT Task；**需在编辑器核对：实际名称可能为 `OnMontageFinished`** |
+| 名字                 | 输入                                                        | 来源（蓝图类）           | 作用                                                                         |
+| ------------------ | --------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------- |
+| `OnDamageApplied`  | `E_HitOutCome`（HitOutCome）、`E_HitDirection`（HitDirection） | `BPC_Attribute`   | 受击 / 格挡 / 破韧结算完成时广播，`BPC_Combat` 与 `BPC_AI` 订阅后分流受击处理；完美格挡、完美闪避、无敌帧、死亡不触发  |
+| `OnHealthChanged`  | /                                                         | `BPC_Attribute`   | 生命值变化后广播，供 HUD 等 UI 层刷新血量                                                  |
+| `OnPostureChanged` | /                                                         | `BPC_Attribute`   | 架势值变化后广播，供 HUD 等 UI 层刷新架势条                                                 |
+| `OnPerfectBlock`   | `Vector3`（HitPoint）                                       | `BPC_Combat`      | 完美格挡判定成功时广播，参数为命中点，供表现层放置火花与震屏；与 `OnDamageApplied` 相互独立                    |
+| `OnPerfectDodge`   | `Vector3`（HitPoint）                                       | `BPC_Combat`      | 完美闪避判定成功时广播，供反击窗口与慢速奖励表现；与 `OnDamageApplied` 相互独立                          |
+| `OnMontageEnd`     | /                                                         | `BPC_AttackTrace` | 敌人攻击 / 倒地蒙太奇播放结束后广播，用于结束当前 BT Task；**需在编辑器核对：实际名称可能为 `OnMontageFinished`** |
 
 > **三条硬约束：**
 >
