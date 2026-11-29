@@ -64,6 +64,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 ## 目录
 
+- [总纲](#总纲)
 - [规范](#规范)
 - [接口总览](#0接口总览)
 - [CharacterBase](docs/01-character-base.md)
@@ -78,6 +79,34 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 - [其他功能实现](docs/10-misc-features.md)
 - [运行导图](docs/11-run-maps.md)
 - [校对差异清单](docs/12-audit.md)
+
+## 总纲
+
+> 本节是全项目的事件分发器清单。分发器属于【事件】，不占接口计数；只允许「来源」一列写明的蓝图广播，其余模块一律只订阅、不广播。
+
+### 事件分发器
+
+| 名字 | 输入 | 来源（蓝图类） | 作用 |
+| --- | --- | --- | --- |
+| `OnDamageApplied` | `E_HitOutCome`（HitOutCome）、`E_HitDirection`（HitDirection） | `BPC_Attribute` | 受击 / 格挡 / 破韧结算完成时广播，`BPC_Combat` 与 `BPC_AI` 订阅后分流受击处理；完美格挡、完美闪避、无敌帧、死亡不触发 |
+| `OnHealthChanged` | / | `BPC_Attribute` | 生命值变化后广播，供 HUD 等 UI 层刷新血量 |
+| `OnPostureChanged` | / | `BPC_Attribute` | 架势值变化后广播，供 HUD 等 UI 层刷新架势条 |
+| `OnPerfectBlock` | `Vector3`（HitPoint） | `BPC_Combat` | 完美格挡判定成功时广播，参数为命中点，供表现层放置火花与震屏；与 `OnDamageApplied` 相互独立 |
+| `OnPerfectDodge` | `Vector3`（HitPoint） | `BPC_Combat` | 完美闪避判定成功时广播，供反击窗口与慢速奖励表现；与 `OnDamageApplied` 相互独立 |
+| `OnMontageEnd` | / | `BPC_AttackTrace` | 敌人攻击 / 倒地蒙太奇播放结束后广播，用于结束当前 BT Task；**需在编辑器核对：实际名称可能为 `OnMontageFinished`** |
+
+> **三条硬约束：**
+>
+> ① 广播方只有「来源」一列写明的蓝图；求值方只订阅，不广播，避免同一事件被两处触发。
+> ② 改分发器签名会让所有旧绑定**静默断开**，编辑器不报错，表现是「反馈全部消失」——改完必须进 `BeginPlay` 确认绑定线还在。
+> ③ 互不相干的表现不要塞进同一个分发器：完美格挡 / 完美闪避各自独立，禁止为了省一个分发器去改 `OnDamageApplied` 的签名。
+
+> **不属于事件分发器、但由动画通知直接调用的接口函数**（走 `BPI`，占接口计数，见 `docs/06-animation-notifies.md`）：
+> `BPI_Combat.OnAttackWindow(bool)`、`BPI_AttackTrace.OnAttackWindow(bool)`、`BPI_AttackTrace.OnKnockDownLoopStarted()`、`BPI_AttackTrace.OnGrabContact()`、`BPI_AttackTrace.OnGrabDamage()`、`BPI_AttackTrace.OnGrabLoopStarted()`。
+
+---
+
+---
 
 # 注：
 
@@ -264,6 +293,33 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 ② 每个函数必须标注类型（见本节 2）
 ③ 每次设计变更同时更新「历史」表与「10，校对差异清单」
 ④ 接口数变化必须同步「0，接口总览」与本节的统计口径
+```
+
+---
+
+### 9）中间变量
+
+```
+① 命名一律为 middle + 类型
+   middleDistance / middleTargetActor / middleHitOutCome / middleRowName
+   → 名字本身要能读出类型，禁止 middleA / middleTemp / middle1 这类含糊命名
+
+② 用途：事件图表内部的中间变量，作用等同函数的局部变量
+   只用于同一条事件节点链内部传值，不做跨事件、跨函数、跨蓝图的共享状态
+
+③ 必须先定义后使用
+   任何分支读取 middle 变量之前，本事件必须先对它赋值
+   → 分支各自赋值时，赋值必须落在分支内部、且在该分支的读取语句之前
+   → 禁止依赖「上一次事件留下的值」—— 中间变量不保证有初值
+
+④ 禁止跨异步节点使用
+   Delay / PlayMontage 的 OnCompleted / Set Timer by Event 等任何异步绑定之后，
+   不得继续读异步之前赋的中间值，必须在异步回调内部重新取值
+   → 异步期间其他事件可能已改写同一个中间变量，读到的会是被污染的值
+
+⑤ 中间变量不承担状态表达
+   需要「跨帧记住」的量一律走成员变量 + 接口读写，不要塞进 middle 变量
+   → 参见本节 6）状态表达：一个状态只用一个变量表达
 ```
 
 ---
