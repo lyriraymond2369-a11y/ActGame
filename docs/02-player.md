@@ -157,6 +157,8 @@ Tick 每帧：
 | TryGuard         | /    | bool          | 格挡入口：`CanGuard`（CD + 受控）+ 状态查重 + 进状态 + `EnterGuard`。**门槛统一在这里，玩家蓝图不存变量** |
 | OnKnockDownLoopStarted | / | / | 击倒蒙太奇进入 Loop 段的通知（由 `AN_KnockDownLoopStart` 触发）：置位 + 启动躺地计时器 |
 | HandleKnockDownCompleted | / | / | 击倒收尾（**接口化**，供投技/处决演出结束后直接调用）：清计时器/标志 + `ReliefPosture` + `UpdateGuardCD` + `ReliefLocomotion`。开头有状态守卫（仅 `KnockDown` 放行） |
+| DoExecution | Actor（TargetActor） | / | 处决入口（攻击者侧，玩家）：对 `CanBeGrabbed` 为真的目标发起处决，与敌人 `BPC_AttackTrace.HandleGrabTransition` 对称。**仅非受控状态可调** |
+| OnGrabLoopStarted | / | / | 处决蒙太奇进入 Loop 段的通知（由 `AN_GrabLoopStart` 触发，双路探测 `BPC_AttackTrace` / `BPC_Combat`） |
 
 > **位移不再经过 Combat。** `ANS_Move` 直接调 `BPI_Motor.StartMotion` / `StopMotion`，
 > Combat 只负责在动作开始时用 `SetMotionProfile` 下发速度和方向。
@@ -175,6 +177,17 @@ Tick 每帧：
 | HardLockRelease  | /   | /             | 硬锁键松开     |
 | SimpleAimCorrect | /   | /             | 软锁下修正角色朝向 |
 
+#### （7）BPI_Execution
+
+> 处决受害者（victim）端接口，共 4 个函数。**敌人作为受害者由 `BPC_AttackTrace` 实现，玩家作为受害者由 `BPC_Combat` 实现**（见 [3，EnemyBase](03-enemy.md)）。攻击发起方走 `BPI_Combat.DoExecution`（玩家）或 `BPC_AttackTrace` 的处决入口（敌人）。
+
+| 方法名                     | 输入              | 输出   | 作用                                                        |
+| ----------------------- | --------------- | ---- | --------------------------------------------------------- |
+| CanBeGrabbed            | /               | bool | 受害者端判定当前是否可被处决（状态 / 无敌 / 生命等条件）                             |
+| PlayExecutionVictim     | FName（RowName）  | /    | 受害者侧按 `DT_Executions` 行播放处决受击蒙太奇（纯播放器，无返回值；`StartSectionName` 指定起始段） |
+| JumpExecutionToEnd      | /               | /    | 受害者侧跳到处决结束段（`EndSectionName`）                               |
+| HandleExecutionCompleted | /              | /    | 受害者侧处决收尾（状态守卫 + 收尾回流）；**若此时已死亡则直接走死亡动画，不执行后续逻辑**            |
+
 ### 2）Player 数据类型
 
 #### （1）Player 枚举
@@ -192,6 +205,7 @@ Tick 每帧：
 | HitHeavy   | 重受击（受控）                  |
 | KnockDown  | 倒地（受控）。**禁止幂等**：`KnockDown → KnockDown` 在 `TryEnterState` 公共闸门返回 false（倒地期间再触发不重启蒙太奇）；可被 `Dead` 升级 |
 | Dead       | 死亡（受控，绝对终态）              |
+| Exec       | 处决（玩家作为攻击发起方的过渡态）。**仅非受控状态可进入**；优先级低于受控状态（`HitLight` 及以上可压过），实际因处决期间 `SetInvincible(true)` 不受伤；由 `BP_Player` 拦截攻击输入与通道检测。枚举值按规范追加在末尾，禁止插中间 |
 
 ##### 二，E_CounterType（反击窗口类型）
 

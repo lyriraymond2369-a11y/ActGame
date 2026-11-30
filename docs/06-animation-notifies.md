@@ -61,3 +61,28 @@
 
 ---
 
+## 7-2，处决 / 投技通知
+
+> 处决与投技的演出同样靠动画通知驱动。敌人作为发起方时通知落在 `BPC_AttackTrace`；玩家作为发起方时经 `BPC_Combat`。
+
+| 通知                 | 类型     | 调用的接口                                                                             | 职责                                          |
+| ------------------ | ------ | --------------------------------------------------------------------------------- | ------------------------------------------- |
+| `AN_GrabContact`   | Notify | `BPI_AttackTrace.OnGrabContact`                                                    | 投技接触帧（对齐用，**占位**）                            |
+| `AN_GrabDamage`    | Notify | `BPI_AttackTrace.OnGrabDamage`                                                     | 投技 / 处决打击帧伤害结算入口（**占位**，`bGrabDamageApplied` 防重） |
+| `AN_GrabLoopStart` | Notify | **双路探测**：优先 `BPI_AttackTrace.OnGrabLoopStarted`，为空再用 `BPI_Combat.OnGrabLoopStarted` | 处决 / 投技蒙太奇进入 Loop 段：启动演出计时器，到期跳转 `End`        |
+
+**要点：**
+
+```
+① AN_GrabLoopStart 是唯一「双端探测」的通知
+   先 GetAttackTraceComponent，为空再 GetCombatComponent
+   → 敌人（有 AttackTrace）与玩家（只有 Combat）都能作为处决发起者
+
+② 处决收尾以攻击者蒙太奇结束为权威，攻击者调受害者的 HandleExecutionCompleted
+   → 受害者此时若已死亡，直接走死亡动画，不回流 Locomotion
+
+③ 这三个通知属动画通知调用的接口函数，不算事件分发器
+```
+
+---
+

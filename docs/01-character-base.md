@@ -25,7 +25,7 @@
 | GetHitBoxComponent         | /                            | BoxComponent               | 获取角色的受击盒                 |
 | GetWeapon                  | /                            | BP_WeaponBase 对象引用         | 获取角色当前武器                 |
 | ApplyImpulse               | Vector3，XYOverride，ZOverride | /                          | 按状态计算当前应施加的冲量            |
-| IsCharacterDead            | /                            | bool                       | 角色是否死亡。**不依赖 Attribute 组件，供 GameState 等全局层判断** |
+| IsCharacterDead            | /                            | bool                       | 角色是否死亡。**内部即返回 `BPI_Attribute.IsDead`**，只是为 GameState 等全局层提供便捷入口（与 `IsDead` 同源） |
 | IsHostile                  | Actor（Other）                 | bool                       | 判断 Other 是否为敌对。**对方未实现本接口 / 同队 → false**。在 `BP_Player` 与 `BP_EnemyBase` 各实现一份 |
 
 > **这里是全部「取组件 / 取引用」的唯一入口。**
@@ -55,7 +55,7 @@
 | ReceiveExecutionDamage | float（HealthPercent）   | bool（bDead）          | 处决/投技专用伤害：按 MaxHealth × HealthPercent 直扣，不走防御减免；生命值变化后广播 OnHealthChanged |
 | GetHealthPercent | /                                   | float（0~1）            | 当前血量比例，供 HUD 等 UI 层读取（不暴露原始值）             |
 | GetPosturePercent| /                                   | float（0~1）            | 当前架势比例，供 HUD 等 UI 层读取（不暴露原始值）             |
-| GetIsInvincible  | /                                   | bool（bInvincible）      | 当前是否处于无敌（含完美闪避尾巴）。**只读**，供调试可视化与表现层查询；写入仍只走 `SetInvincible` |  | /                                    | /                      | 完美闪避收尾：若仍在无敌则关无敌并补一段尾巴。由 Combat 调用 |
+| GetIsInvincible  | /                                   | bool（bInvincible）      | 当前是否处于无敌（含完美闪避尾巴）。**只读**，供调试可视化与表现层查询；写入仍只走 `SetInvincible` |
 
 `ReceiveDamage` **的四个输出含义：**
 
@@ -177,7 +177,7 @@ Posture 满值 = 稳，0 = 崩（初始 = MaxPosture）
 | PlayGrabImpactSound   | /                                     | /   | 投技命中帧音效（MS_Grab_Impact）                              |
 | PlayDeathSound        | /                                     | /   | 死亡瞬间音效（MS_Death_Impact）                               |
 | SetAttackWarning      | bool（bActive）                     | /   | 开关攻击预警：开启全身红光+描边并播放预警音，关闭恢复         |
-| SetKnockdownFeedbackPlayed | bool（bPlayed）                 | /   | 设置/复位击倒表现标记：false 允许下一次击倒播放表现，true 表示本周期已播放 | | /                                     | /   | 播放完美格挡撞击音（单一瞬态，无尾音计时）                |
+| SetKnockdownFeedbackPlayed | bool（bPlayed）                 | /   | 设置/复位击倒表现标记：false 允许下一次击倒播放表现，true 表示本周期已播放 |
 
 **音效接口与慢动作接口是分离的两组，不能合并：**
 
@@ -235,6 +235,8 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | 枚举值    | 枚举含义 |
 | ------ | ---- |
 | Common | 普通攻击 |
+| Sweep  | 横扫（近距离慢招，原地） |
+| Lunge  | 突进（远距离） |
 
 ##### 二，E_HitOutCome（受击类型）
 
@@ -245,8 +247,9 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | Blocked | 防御   |
 | BreakPoise | 格挡中韧性（Poise）归零 —— 韧性逻辑，走 `HandleGuardBreak` |
 | BreakPosture | 架势（Posture）归零 —— 架势逻辑，走 `HandleBreakPosture` → KnockDown |
+| Execution | 处决伤害结算完成（由 `ReceiveExecutionDamage` 产生，供表现层区分） |
 
-> **共 5 个值。** `BreakPoise` 与 `BreakPosture` 平行：前者是格挡被击碎（HitHeavy），后者是防御崩坏（KnockDown）。两者同时触发时 `BreakPosture` 优先。
+> **共 6 个值。** `BreakPoise` 与 `BreakPosture` 平行：前者是格挡被击碎（HitHeavy），后者是防御崩坏（KnockDown）。两者同时触发时 `BreakPosture` 优先。
 
 ##### 三，E_HitDirection
 
@@ -272,6 +275,18 @@ PlayPerfectDodgeEndSound() 【内部函数】
 > 敌我判定统一走 `BPI_CharacterBase.IsHostile`，规则：**对方未实现接口 / 同队 → `false`；不同阵营 → `true`**。`Neutral` 不做例外，所以「忘记配 Team」的失败表现是「打不到它」而不是「互相误伤」。
 >
 > **归属**：阵营是所有角色的固有属性（玩家 / 敌人 / 未来的友军共用一套），因此属于 CharacterBase 层，不属于 EnemyBase。
+
+##### 五，E_DeathType（死亡类型）
+
+| 枚举值       | 枚举含义    |
+| --------- | ------- |
+| None      | 无 / 默认  |
+| LightHit  | 轻受击致死   |
+| HeavyHit  | 重受击致死   |
+| KnockDown | 倒地致死    |
+| Execution | 处决致死    |
+
+> **共 5 个值，追加在末尾。** 玩家侧用于选 `DT_Reactions` 的 `Death_*` 蒙太奇；敌人侧写小黑板 `DeathType`，供 `BTT_PlayEnemyDeath` 选 `DT_EnemyReactions` 的死亡行。
 
 #### （2）结构体
 

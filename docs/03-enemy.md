@@ -42,13 +42,14 @@
 | 方法名            | 输入                                    | 输出   | 作用                    |
 | -------------- | ------------------------------------- | ---- | --------------------- |
 | OnAttackWindow | bool                                  | /    | 开关攻击窗口                |
-| AttackByType   | E_AttackType                          | /    | 根据攻击类型发动攻击            |
+| AttackByType   | E_AttackType，FName（RowName）                          | /    | 根据攻击类型发动攻击            |
 | PlayHitMontage | E_AIState（受击等级），E_HitDirection（受击方向） | bool | 查蒙太奇表并播放敌人的受击蒙太奇      |
 | OnGrabContact  | /                                     | /    | 投技接触帧（由 `AN` 经接口触发，**占位**） |
 | OnGrabDamage   | /                                     | /    | 投技打击帧伤害结算入口（由 `AN` 经接口触发，**占位**） |
 | OnGrabLoopStarted | /                                  | /    | 投技蒙太奇进入 Loop 段的通知（由 `AN` 触发），启动躺地/演出计时器 |
 | OnKnockDownLoopStarted | /                              | /    | 敌人倒地 Montage 进入 Loop 段的通知（由 `AN` 触发），启动倒地计时器 |
-| PlayEnemyKnockDown      | /                              | /    | 播放敌人专用倒地 Montage，不带返回值（使用 `PlayMontage`）          | | /                                  | /    | 投技蒙太奇进入 Loop 段的通知（由 `AN` 触发），启动躺地/演出计时器 |
+| PlayEnemyKnockDown      | /                              | /    | 播放敌人专用倒地 Montage，不带返回值（使用 `PlayMontage`）          |
+| PlayEnemyDeath | E_DeathType | / | 按 `DeathType` 播放敌人死亡蒙太奇（`AN_Enemy_DeathToRagdoll` 切 Ragdoll → `NS_Dissolve` 溶解销毁） |
 
 #### （3）BPI_AI
 
