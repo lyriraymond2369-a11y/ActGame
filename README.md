@@ -59,6 +59,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.11.28 | 敌人-玩家处决对称化 | 敌人-玩家处决逻辑已对称落地：`BPC_AttackTrace` 实现 `BPI_Execution` 接口（`CanBeGrabbed` / `PlayExecutionVictim` / `JumpExecutionToEnd` / `HandleExecutionCompleted`，敌人侧 victim 端）；玩家侧 `BPI_Combat` 新增接口函数 `DoExecution(Actor TargetActor)`（attacker 入口，逻辑与敌人 `AttackTrace.HandleGrabTransition` 对称）与 `OnGrabLoopStarted`（动画通知与任务同步）；`AN_GrabLoopStart` 增加双路探测：先检测 `GetAttackTraceComponent`，为空则再检测玩家 `GetCombatComponent`，确保双端均可作为处决发起者与受击者；不新增 `BPI_Execution` 接口函数（仍为 4 个），`BPI_Combat` 接口数 10 → 12，合计 131 → 133 | 作者  |
 | 2026.11.28 | 玩家处决抗打断（Execute 状态） | `E_ActionState` 追加 `Execute` 枚举值，优先级与 `HitLight` 同级（高优先级受控态）；`BP_Player` 在角色蓝图层拦截处决期间的攻击输入与通道检测，`BPC_Combat` 在攻击入口读取 `GetActionState()`，`Execute` 期间不开 `Box Trace Multi`、不播放攻击蒙太奇，避免攻击打断处决动画；处决开始 `BPI_Attribute.SetInvincible(true)`，处决结束 `SetInvincible(false)`，防止处决期间被其他敌人伤害命中；敌人侧攻击决策前不检查玩家 `GetActionState() == Execute`（留待后续）；接口数不变，合计 133 | 作者  |
 | 2026.11.29 | 规范与总纲两个新模块 | 规范新增第 9 条「中间变量」：命名一律为 `middle + 类型`（`middleDistance` / `middleTargetActor` / `middleRowName` 等），作为事件图表内部的中间变量、作用等同函数局部变量，只用于同一条事件节点链传值；必须先定义后使用，分支赋值要落在分支内部且在该分支读取之前，禁止依赖上一次事件留下的值；禁止跨异步节点使用（Delay / `PlayMontage` 的 `OnCompleted` / `Set Timer by Event` 之后必须在回调内重新取值）；中间变量不承担状态表达，跨帧记忆一律走成员变量 + 接口读写。总纲新增「事件分发器」模块，逐条列出 `OnDamageApplied`（`E_HitOutCome` / `E_HitDirection`，来源 `BPC_Attribute`）、`OnHealthChanged`（无参，`BPC_Attribute`）、`OnPostureChanged`（无参，`BPC_Attribute`）、`OnPerfectBlock`（`Vector3` HitPoint，`BPC_Combat`）、`OnPerfectDodge`（`Vector3` HitPoint，`BPC_Combat`）、`OnMontageEnd`（无参，`BPC_AttackTrace`）的名字、输入、来源蓝图类与作用，并附三条硬约束（只允许来源蓝图广播 / 改签名会静默断开旧绑定 / 互不相干的表现不塞进同一分发器）；同时注明 `OnAttackWindow` / `OnKnockDownLoopStarted` / `OnGrabContact` / `OnGrabDamage` / `OnGrabLoopStarted` 是动画通知调用的接口函数、不属分发器；目录追加「总纲」锚点；分发器与中间变量都不占接口计数，接口数保持 133 | 作者  |
+| 2026.11.29 | 特效层 | 新增独立特效组件 `BPC_Effect` + 接口 `BPI_Effect`，所有 Character 统一挂载；新增参数化接口函数 `PlayEffect(E_EffectType, Vector3, bool, SceneComponent, Name)`（接口 +1，合计 133 → 134）；新增 `E_EffectType` 枚举（`HitSpark` / `DeathDissolve` / `ExecutionBurst` / `SweepDust`）、`ST_EffectData`（`EffectAsset` / `bAttachDefault` / `LifeSpan`）与 `DT_Effects` 数据表；特效资产与播放规则统一由数据表驱动，调用方只传类型、不传资产引用（避免跨组件 Cast 具体蓝图）；特效层只执行生成与生命周期，不判断生死 / 状态 / 距离；刀光（两段式持续特效）迁移与命中火花接入待后续 | 作者  |
 | 2026.11.30 | 文档同步 | 按工程实际内容同步模块文档：`E_ActionState` 新增 `Exec`（玩家处决过渡态；优先级低于 `HitLight`，仅非受控状态可进；枚举值追加末尾）；`BPI_Combat` 补 `DoExecution(Actor)` / `OnGrabLoopStarted`（10 → 12）；新增 `BPI_Execution` 章节（4 函数，玩家 `BPC_Combat` / 敌人 `BPC_AttackTrace` 双端实现）；`BPI_CharacterBase.IsCharacterDead` 更正为内部返回 `BPI_Attribute.IsDead`（同源便捷入口）；`E_AttackType` 补 `Sweep` / `Lunge`、`E_HitOutCome` 补 `Execution`（5 → 6）、`CharacterBase` 新增 `E_DeathType`（5 值）；`BPI_AttackTrace.AttackByType` 补 `RowName` 输入、新增 `PlayEnemyDeath`（8 → 9）；`docs/06` 补处决 / 投技通知（`AN_GrabContact` / `AN_GrabDamage` / `AN_GrabLoopStart` 双路探测）；清理 `docs/01`、`docs/03` 中被合并的错行。接口数保持 133 | 作者  |
 
 ---
@@ -333,6 +334,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
 | BPI_Motor                | Code/ActorComponent/Motor          | 9   | BPC_Motor          |
+| BPI_Effect               | Code/ActorComponent/Effect         | 1   | BPC_Effect         |
 | BPI_WeaponBase           | Code/Weapon                        | 3   | BP_WeaponBase      |
 | BPI_GameState            | Code/GameState                     | 3   | 待接入                |
 | BPI_Player               | Player                             | 12  | BP_Player          |
@@ -347,7 +349,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_Execution            | Player/Component/Combat            | 4   | BPC_Combat / BPC_AttackTrace |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 133 个接口函数。
+合计 134 个接口函数。
 
 ---
 
