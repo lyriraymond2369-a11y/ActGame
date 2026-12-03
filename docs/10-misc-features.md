@@ -221,7 +221,7 @@ SM_SlashArc 这类网格是美术在自己的坐标系里做的
 ② Ribbon Width > 0，且不要用 Scale Ribbon Width 模块把曲线从 0 起
    宽度被乘成 0 时，渲染器正常工作但画面全空，零报错
 
-③ SetTrailActive(false) 用 Deactivate，不要用 Destroy
+③ SetEffectActive 关闭用 Deactivate，不要用 Destroy（刀光作为持续特效由 `BPC_Effect` 统一管理）
    Deactivate → 停止生成，已有粒子活完 lifetime 自然淡出（刀光该有的收尾）
    Destroy    → 立刻全消，看起来像被硬切断
 ```
@@ -253,14 +253,14 @@ Ribbon Renderer · Facing Mode
 ```
 ANS_WeaponTrail · NotifyBegin
     → BPI_CharacterBase.Get Weapon(Owner)
-    → BPI_WeaponBase.SetTrailActive(true)
+    → BPI_Effect.SetEffectActive(刀光, true)
 
 ANS_WeaponTrail · NotifyEnd
-    → BPI_WeaponBase.SetTrailActive(false)
+    → BPI_Effect.SetEffectActive(刀光, false)
 ```
 
 **⚠️ 动画被 `Montage_Stop` 或受击打断时，NotifyEnd 可能不触发，刀光会一直挂着。**
-**兜底放在 `BPC_Combat` 的收尾路径里（和 `StopAfterimage()` 同一处）主动调一次 `SetTrailActive(false)`。**
+**兜底放在 `BPC_Combat` 的收尾路径里（和 `StopAfterimage()` 同一处）主动调一次 `BPI_Effect.SetEffectActive(刀光, false)`。**
 
 **挂载与区间：**
 

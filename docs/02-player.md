@@ -142,6 +142,7 @@ Tick 每帧：
 | ----- | ------------------------------- | --- | ---------------------------- |
 | Shake | E_CameraShakeType，Vector3，float | /   | 根据抖动类型、受击位置、强度制造屏幕抖动         |
 | PlayPerfectBlockCloseUp | /                      | /   | 完美格挡的 FOV 特写：收窄 → 保持 → 回位。**收窄与顿帧同时开始** |
+| PlayKnockdownFOV | /                      | /   | 击倒 / 处决的 FOV 特写（复用 `E_CloseUpPhase` 体系：收窄 → 保持 → 回位） |
 
 #### （5）BPI_Combat
 

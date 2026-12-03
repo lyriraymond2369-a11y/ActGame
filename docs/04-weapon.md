@@ -12,7 +12,8 @@
 | --------------- | --- | ----- | -------------- |
 | GetWeaponBonus  | /   | float | 获取武器的攻击力加成     |
 | GetWeaponHitBox | /   | 盒体碰撞  | 获取武器碰撞箱        |
-| SetTrailActive  | bool | /     | 开关武器拖尾，`true` 激活 / `false` 停用（停用不销毁已生成粒子） |
+
+> **武器刀光（拖尾）已迁移到特效层**：原 `SetTrailActive` 已删除，改由 `BPI_Effect.SetEffectActive` 控制持续特效，见 [CharacterBase](01-character-base.md) 与 [动画通知](06-animation-notifies.md)。`BPI_WeaponBase` 现为 2 个函数。
 
 ---
 

@@ -75,7 +75,7 @@ flowchart TD
     T3 -->|PlayHitMontage| Trace
 
     Trace -->|"蒙太奇结束<br/>先 RemoveToken<br/>再 AI_ReturnToInitialState"| AI
-    Trace -->|"查受击蒙太奇表"| DT[("DT_Reactions<br/>ST_AttackData")]
+    Trace -->|"查受击蒙太奇表"| DT[("DT_EnemyReactions<br/>ST_AttackData")]
     Trace -->|AttackByType / PlayHitMontage| ABP["敌人动画蓝图"]
     Trace -->|SetMotionProfile| Motor["BPC_Motor<br/>招式代码位移"]
     ABP -->|"ANS_AttackWindow → OnAttackWindow"| Trace

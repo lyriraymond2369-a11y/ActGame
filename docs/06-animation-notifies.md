@@ -9,7 +9,7 @@
 | `ANS_AttackWindow` | NotifyState | `BPI_Combat.OnAttackWindow(bool)`      | 开合攻击判定窗口，驱动 AttackTrace 的命中检测             |
 | `ANS_Move`         | NotifyState | `BPI_Motor.StartMotion` / `StopMotion` | 开合代码位移窗口                                  |
 | `ANS_LandCheck`    | NotifyState | 自有逻辑（不经过 Combat）                       | 落地检测                                      |
-| `ANS_WeaponTrail`  | NotifyState | `BPI_WeaponBase.SetTrailActive(bool)`  | 开合武器拖尾（Niagara 条带）的生成区间 |
+| `ANS_WeaponTrail`  | NotifyState | `BPI_Effect.SetEffectActive`（持续特效开合） | 开合武器刀光（持续特效）的生成区间；刀光已迁移到特效层 |
 | `AN_Cancel`        | Notify      | 目前**未接** `SetCancelWindow`             | 取消窗口时机改由 `ST_AttackData.CancelStart` 数据驱动 |
 
 **三个要点：**
@@ -26,9 +26,9 @@
    取消窗口由 Combat 按 CancelStart 自己开合
    要么删掉这个通知，要么改成让它调 SetCancelWindow —— 别两边都做
 
-④ ANS_WeaponTrail 是唯一操作「武器」的通知
-   武器通过 BPI_CharacterBase.Get Weapon 拿到，不 Cast 具体武器蓝图
-   → 换刀、双持都不用改通知
+④ ANS_WeaponTrail 改走特效层，不再直接操作武器
+   开合刀光改为 BPI_Effect.SetEffectActive（持续特效）
+   武器只提供挂接点（Socket），换刀、双持都不用改通知
 ```
 
 ---

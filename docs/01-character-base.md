@@ -9,6 +9,7 @@
 | BPC_Attribute      | 角色属性      |
 | BPC_CombatFeedBack | 角色攻击音效、顿帧；将战斗反馈路由到玩家镜头 |
 | BPC_Motor          | 角色运动层控制   |
+| BPC_Effect         | 角色特效层：按 `E_EffectType` 查 `DT_Effects` 生成并管理特效生命周期 |
 
 ### 1）CharacterBase 类接口方法
 
@@ -226,6 +227,21 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | ResetGravity       | /                           | /    | 重力恢复默认值          |
 | SetMotionScale     | float（Scale）               | /    | 位移速度倍率。完美闪避时降到 0.3 控距离，收尾必须复位为 1.0 |
 
+#### （5）BPI_Effect
+
+> 特效层接口，实现在 `BPC_Effect`（所有 Character 统一挂载）。**只负责按类型生成特效并管理生命周期，不判断生死 / 状态 / 距离。**
+
+| 方法名        | 输入                                                                                       | 输出 | 作用                                          |
+| ---------- | ---------------------------------------------------------------------------------------- | -- | ------------------------------------------- |
+| PlayEffect | E_EffectType（Type），Vector3（Location），bool，SceneComponent（AttachTo），Name（SocketName） | /  | 按类型查 `DT_Effects` 播放特效；调用方只传类型，不传资产引用         |
+| SetEffectActive | E_EffectType（Type），bool（bActive） | /  | 开合某类持续 / 两段式特效（如武器刀光）：`true` 开启、`false` 关闭；与一次性 `PlayEffect` 区分 |
+
+> **数据驱动**：特效资产与播放规则（是否挂接、生命周期）来自 `ST_EffectData` / `DT_Effects`，`PlayEffect` 不接受资产引用 —— 避免调用方 Cast 具体特效蓝图。
+>
+> **⚠️ 待核对**：`PlayEffect` 第 3 个 `bool` 参数及 `SceneComponent` / `Name` 的具体语义（如是否覆盖 `ST_EffectData.bAttachDefault`、挂接组件与 Socket 名）以 `BPC_Effect` 蓝图函数面板为准。
+>
+> **⚠️ 取组件**：接口总览未新增 `GetEffectComponent`（`BPI_CharacterBase` 仍为 11），调用方如何取得目标角色的 `BPC_Effect` 需确认；若需经基类获取，应补 `BPI_CharacterBase` 函数并同步接口总数。
+
 ### 2）CharacterBase 数据类型
 
 #### （1）CharacterBase 枚举
@@ -288,6 +304,19 @@ PlayPerfectDodgeEndSound() 【内部函数】
 
 > **共 5 个值，追加在末尾。** 玩家侧用于选 `DT_Reactions` 的 `Death_*` 蒙太奇；敌人侧写小黑板 `DeathType`，供 `BTT_PlayEnemyDeath` 选 `DT_EnemyReactions` 的死亡行。
 
+##### 六，E_EffectType（特效类型）
+
+| 枚举值            | 枚举含义 |
+| -------------- | ---- |
+| HitSpark       | 命中火花 |
+| DeathDissolve  | 死亡溶解 |
+| ExecutionBurst | 处决爆发 |
+| SweepDust      | 横扫扬尘 |
+
+> **共 4 个值，追加在末尾。** 由 `PlayEffect` 作为查 `DT_Effects` 的键；新增类型只在末尾追加，禁止插中间。
+>
+> **⚠️ 待确认**：武器刀光迁到特效层后由 `BPI_Effect.SetEffectActive` 开合，需要一个对应的 `E_EffectType` 值（如 `WeaponTrail`）；当前是否已加入该值以编辑器为准，若已加入请在表末尾补一行。
+
 #### （2）结构体
 
 ##### 一，ST_AttackData
@@ -327,6 +356,16 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | direction    | vector3 | （0，0，0） | 水平方向 |
 | friction     | float   | 8       | 摩擦力  |
 | gravityScale | float   | 1       | 重力大小 |
+
+##### 四，ST_EffectData
+
+| 值名           | 含义                                        |
+| ------------ | ----------------------------------------- |
+| EffectAsset  | 特效资产引用（该类型要播放的 Niagara / 粒子）              |
+| bAttachDefault | 是否默认挂接到角色（false 则在世界固定位置生成）              |
+| LifeSpan     | 生命周期秒数（0 表示由资产自定）                          |
+
+> `DT_Effects` 以 `E_EffectType` 为行，行结构即 `ST_EffectData`。字段类型与默认值以编辑器结构体为准。
 
 ---
 
