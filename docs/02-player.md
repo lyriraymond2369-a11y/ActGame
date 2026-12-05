@@ -189,6 +189,32 @@ Tick 每帧：
 | JumpExecutionToEnd      | /               | /    | 受害者侧跳到处决结束段（`EndSectionName`）                               |
 | HandleExecutionCompleted | /              | /    | 受害者侧处决收尾（状态守卫 + 收尾回流）；**若此时已死亡则直接走死亡动画，不执行后续逻辑**            |
 
+#### （8）BPI_PlayerController
+
+> 玩家 Controller 侧接口，实现在 `BP_PlayerController`（独立的 PlayerController，不是 `BP_Player` 的组件）。负责死亡界面的创建与重开。
+
+| 方法名             | 输入 | 输出 | 作用                                                                                       |
+| --------------- | -- | -- | ---------------------------------------------------------------------------------------- |
+| ShowDeathScreen | /  | /  | 创建并显示 `WBP_DeathScreen`、切 `UI Only` 输入模式并聚焦；`bDeathScreenShown` 守卫防重                          |
+| RestartGame     | /  | /  | 重开关卡：`OpenLevel(L_Start)`；含重复重启守卫（原定名 `RestartLevel`，因与 UE 内置重名改为 `RestartGame`）                 |
+
+#### （9）WBPI_DeathScreen
+
+> 死亡界面接口，实现在 `WBP_DeathScreen`。
+
+| 方法名       | 输入 | 输出 | 作用                                                                     |
+| --------- | -- | -- | ---------------------------------------------------------------------- |
+| ShowDeath | /  | /  | 播放 `FadeIn` 淡入、显示 `YouDiedText` / `PromptText`；由 `BP_PlayerController.ShowDeathScreen` 经接口消息调用 |
+
+#### （10）WBPI_PlayerHUD
+
+> 玩家 HUD 接口，实现在 `WBP_PlayerHUD`。
+
+| 方法名                     | 输入              | 输出 | 作用                                          |
+| ----------------------- | --------------- | -- | ------------------------------------------- |
+| InitializeHUD           | BPC_Attribute 对象引用 | /  | 初始化 HUD，确立血量 / 架势数据源                        |
+| RefreshHealthAndPosture | /               | /  | 每帧刷新血条与架势条（脏值比较，无变化不重复 `SetPercent`）         |
+
 ### 2）Player 数据类型
 
 #### （1）Player 枚举
@@ -358,4 +384,37 @@ HandleKnockDownCompleted()（BPI_Combat 接口）
 > 玩家运行导图 → [运行导图 · 玩家](11-run-maps.md)
 
 ---
+
+### 4）玩家死亡与重开闭环
+
+> 玩家死亡是绝对终态（`E_ActionState.Dead`）。死亡后进入「死亡 UI → 任意键重开」闭环，只串联既有接口，不新增状态。
+
+#### 4.1 全链路
+
+```text
+① 死亡判定：BPI_Attribute.IsDead = true → BPC_ActionState.TryEnterState(Dead)（绝对终态，不可逃逸）
+② 死亡蒙太奇播完：BPC_Combat 在死亡蒙太奇 On Completed 上
+     GetPlayerController → Cast To BPI_PlayerController → ShowDeathScreen()
+     ⚠️ 带「蒙太奇未完成」的兜底判定（被打断 / 被覆盖时也要弹死亡 UI）
+③ BP_PlayerController.ShowDeathScreen：
+     Create Widget(WBP_DeathScreen) → AddToViewport
+     → 经 WBPI_DeathScreen.ShowDeath()（FadeIn 淡入 + YouDiedText / PromptText）
+     → SetInputMode(UI Only) → SetKeyboardFocus(WBP_DeathScreen)
+     bDeathScreenShown 守卫防重（多次调用只弹一次）
+④ 重开：WBP_DeathScreen 重写 OnKeyDown（任意键）
+     → BPI_PlayerController.RestartGame() → OpenLevel(L_Start)（含重复重启守卫）
+⑤ 重开后输入失灵修复：
+     BP_PlayerController.BeginPlay 无条件 SetInputMode(Game Only) + SetFocusToGameViewport
+     → 保证 Slate 焦点与输入模式回到游戏视口
+```
+
+**三个要点：**
+
+```text
+① RestartGame 不叫 RestartLevel —— 与 UE 内置同名函数语义易混，改名避免重名
+② 死亡 UI 的显示时机以「死亡蒙太奇 On Completed」为准，不靠 Tick 轮询 IsDead
+   → 但必须带「蒙太奇未完成」兜底，否则受击 / 处决打断死亡蒙太奇时 UI 不弹
+③ 输入模式切换三步：死亡进 UI Only；重开 BeginPlay 回 Game Only + 焦点回视口
+   → 少任一步都会出现「重开后不能移动 / 攻击」
+```
 
