@@ -63,6 +63,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.5 | 规范与总纲两个新模块 | 规范新增第 9 条「中间变量」：命名一律为 `middle + 类型`（`middleDistance` / `middleTargetActor` / `middleRowName` 等），作为事件图表内部的中间变量、作用等同函数局部变量，只用于同一条事件节点链传值；必须先定义后使用，分支赋值要落在分支内部且在该分支读取之前，禁止依赖上一次事件留下的值；禁止跨异步节点使用（Delay / `PlayMontage` 的 `OnCompleted` / `Set Timer by Event` 之后必须在回调内重新取值）；中间变量不承担状态表达，跨帧记忆一律走成员变量 + 接口读写。总纲新增「事件分发器」模块，逐条列出 `OnDamageApplied`（`E_HitOutCome` / `E_HitDirection`，来源 `BPC_Attribute`）、`OnHealthChanged`（无参，`BPC_Attribute`）、`OnPostureChanged`（无参，`BPC_Attribute`）、`OnPerfectBlock`（`Vector3` HitPoint，`BPC_Combat`）、`OnPerfectDodge`（`Vector3` HitPoint，`BPC_Combat`）、`OnMontageEnd`（无参，`BPC_AttackTrace`）的名字、输入、来源蓝图类与作用，并附三条硬约束（只允许来源蓝图广播 / 改签名会静默断开旧绑定 / 互不相干的表现不塞进同一分发器）；同时注明 `OnAttackWindow` / `OnKnockDownLoopStarted` / `OnGrabContact` / `OnGrabDamage` / `OnGrabLoopStarted` 是动画通知调用的接口函数、不属分发器；目录追加「总纲」锚点；分发器与中间变量都不占接口计数，接口数保持 133 | 作者  |
 | 2026.12.5 | 特效层 | 新增独立特效组件 `BPC_Effect` + 接口 `BPI_Effect`，所有 Character 统一挂载；新增参数化接口函数 `PlayEffect(E_EffectType, Vector3, bool, SceneComponent, Name)`（接口 +1，合计 133 → 134）；新增 `E_EffectType` 枚举（`HitSpark` / `DeathDissolve` / `ExecutionBurst` / `SweepDust`）、`ST_EffectData`（`EffectAsset` / `bAttachDefault` / `LifeSpan`）与 `DT_Effects` 数据表；特效资产与播放规则统一由数据表驱动，调用方只传类型、不传资产引用（避免跨组件 Cast 具体蓝图）；特效层只执行生成与生命周期，不判断生死 / 状态 / 距离；刀光（两段式持续特效）迁移与命中火花接入待后续 | 作者  |
 | 2026.12.5 | 玩家死亡 UI 与重开闭环 | 死亡 UI 全链路落地：新建 `WBP_DeathScreen`（`YouDiedText` / `PromptText` + `FadeIn` 淡入动画）与接口 `WBPI_DeathScreen.ShowDeath()`；新建 `BPI_PlayerController`（`ShowDeathScreen` / `RestartGame`；重开函数原定名 `RestartLevel` 因与 UE 内置重名改为 `RestartGame`）；`BPC_Combat` 在死亡蒙太奇 `On Completed` 委托上 `GetPlayerController` → Cast To `BPI_PlayerController` → `ShowDeathScreen()`（含蒙太奇未完成的兜底判定）；`BP_PlayerController.ShowDeathScreen` 内 `Create Widget` → `AddToViewport` → 经 `WBPI_DeathScreen` 消息调 `ShowDeath()` → `SetInputMode(UI Only)` → `SetKeyboardFocus`，`bDeathScreenShown` 守卫防重；`WBP_DeathScreen` 重写 `OnKeyDown`（任意键）→ `BPI_PlayerController.RestartGame()` → `OpenLevel(L_Start)`（含重复重启守卫）；修复「重开后输入失灵」：`BP_PlayerController.BeginPlay` 无条件 `SetInputMode(Game Only)` + `SetFocusToGameViewport`，保证 Slate 焦点与输入模式回游戏视口；接口数 134 → 137（`BPI_PlayerController` +2、`WBPI_DeathScreen` +1） | 作者  |
+| 2026.12.5 | 死亡溶解特效 | 新增 `BPI_Effect.StartDissolve(float Duration)` 接口函数（接口数 137 → 138）；`BPC_Effect` 负责玩家与敌人骨骼网格体的溶解驱动：死亡蒙太奇完成后，对 Mesh 各材质槽创建 MID，逐帧驱动材质与 Niagara `NS_Dissolve` 的 `Dissolve` 参数（1→0），灰尘只在溶解边缘出现，溶解完 `Deactivate` 并销毁组件；`BPC_Combat`（玩家）与 `BPC_AttackTrace`（敌人）在死亡蒙太奇 `On Completed` 处分别调用，敌人溶解完销毁 Actor，玩家尸体保留并与死亡 UI 对齐；接口 +1，合计 138 | 作者  |
 
 ---
 
@@ -353,7 +354,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | WBPI_DeathScreen         | Player/UI/DeathScreen              | 1   | WBP_DeathScreen    |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 137 个接口函数。
+合计 138 个接口函数。
 
 ---
 
