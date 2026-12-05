@@ -418,3 +418,5 @@ HandleKnockDownCompleted()（BPI_Combat 接口）
    → 少任一步都会出现「重开后不能移动 / 攻击」
 ```
 
+> **死亡溶解**：死亡蒙太奇 `On Completed` 同时调 `BPI_Effect.StartDissolve(Duration)` 启动骨骼网格体溶解（各材质槽生成 MID，`NS_Dissolve` 的 `Dissolve` 参数 1→0，灰尘只在边缘出现）。**玩家尸体保留并与死亡 UI 对齐；敌人溶解完销毁 Actor。**
+

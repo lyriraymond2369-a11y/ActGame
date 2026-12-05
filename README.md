@@ -337,7 +337,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
 | BPI_Motor                | Code/ActorComponent/Motor          | 9   | BPC_Motor          |
-| BPI_Effect               | Code/ActorComponent/Effect         | 2   | BPC_Effect         |
+| BPI_Effect               | Code/ActorComponent/Effect         | 3   | BPC_Effect         |
 | BPI_WeaponBase           | Code/Weapon                        | 2   | BP_WeaponBase      |
 | BPI_GameState            | Code/GameState                     | 3   | 待接入                |
 | BPI_Player               | Player                             | 12  | BP_Player          |

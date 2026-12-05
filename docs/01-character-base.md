@@ -235,12 +235,15 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | ---------- | ---------------------------------------------------------------------------------------- | -- | ------------------------------------------- |
 | PlayEffect | E_EffectType（Type），Vector3（Location），bool，SceneComponent（AttachTo），Name（SocketName） | /  | 按类型查 `DT_Effects` 播放特效；调用方只传类型，不传资产引用         |
 | SetEffectActive | E_EffectType（Type），bool（bActive） | /  | 开合某类持续 / 两段式特效（如武器刀光）：`true` 开启、`false` 关闭；与一次性 `PlayEffect` 区分 |
+| StartDissolve | float（Duration） | /  | 死亡溶解：对角色 Mesh 各材质槽生成 MID，逐帧把材质与 Niagara `NS_Dissolve` 的 `Dissolve` 参数从 1 驱动到 0，溶解完 `Deactivate` 并销毁组件 |
 
 > **数据驱动**：特效资产与播放规则（是否挂接、生命周期）来自 `ST_EffectData` / `DT_Effects`，`PlayEffect` 不接受资产引用 —— 避免调用方 Cast 具体特效蓝图。
 >
 > **⚠️ 待核对**：`PlayEffect` 第 3 个 `bool` 参数及 `SceneComponent` / `Name` 的具体语义（如是否覆盖 `ST_EffectData.bAttachDefault`、挂接组件与 Socket 名）以 `BPC_Effect` 蓝图函数面板为准。
 >
 > **⚠️ 取组件**：接口总览未新增 `GetEffectComponent`（`BPI_CharacterBase` 仍为 11），调用方如何取得目标角色的 `BPC_Effect` 需确认；若需经基类获取，应补 `BPI_CharacterBase` 函数并同步接口总数。
+>
+> **溶解驱动（死亡）**：`BPC_Combat`（玩家）/ `BPC_AttackTrace`（敌人）在死亡蒙太奇 `On Completed` 处调 `StartDissolve(Duration)`。`BPC_Effect` 对 Mesh 各材质槽创建 MID，逐帧驱动材质与 `NS_Dissolve` 的 `Dissolve` 参数 1→0，灰尘只在溶解边缘出现；溶解完 `Deactivate` 并销毁组件。**敌人溶解完销毁 Actor；玩家尸体保留并与死亡 UI 对齐。** 敌人侧先由 `AN_Enemy_DeathToRagdoll` 切 Ragdoll，再走溶解。
 
 ### 2）CharacterBase 数据类型
 

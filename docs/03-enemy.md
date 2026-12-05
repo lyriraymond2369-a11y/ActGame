@@ -49,7 +49,7 @@
 | OnGrabLoopStarted | /                                  | /    | 投技蒙太奇进入 Loop 段的通知（由 `AN` 触发），启动躺地/演出计时器 |
 | OnKnockDownLoopStarted | /                              | /    | 敌人倒地 Montage 进入 Loop 段的通知（由 `AN` 触发），启动倒地计时器 |
 | PlayEnemyKnockDown      | /                              | /    | 播放敌人专用倒地 Montage，不带返回值（使用 `PlayMontage`）          |
-| PlayEnemyDeath | E_DeathType | / | 按 `DeathType` 播放敌人死亡蒙太奇（`AN_Enemy_DeathToRagdoll` 切 Ragdoll → `NS_Dissolve` 溶解销毁） |
+| PlayEnemyDeath | E_DeathType | / | 按 `DeathType` 播放敌人死亡蒙太奇；蒙太奇 `On Completed` 时调 `BPI_Effect.StartDissolve` 驱动 Mesh 溶解（各材质槽生成 MID、`NS_Dissolve` 的 `Dissolve` 参数 1→0、灰尘只在边缘），溶解完销毁 Actor；Ragdoll 由 `AN_Enemy_DeathToRagdoll` 先切换 |
 
 #### （3）BPI_AI
 
