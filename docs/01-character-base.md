@@ -236,6 +236,7 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | PlayEffect | E_EffectType（Type），Vector3（Location），bool，SceneComponent（AttachTo），Name（SocketName） | /  | 按类型查 `DT_Effects` 播放特效；调用方只传类型，不传资产引用         |
 | SetEffectActive | E_EffectType（Type），bool（bActive） | /  | 开合某类持续 / 两段式特效（如武器刀光）：`true` 开启、`false` 关闭；与一次性 `PlayEffect` 区分 |
 | StartDissolve | float（Duration） | /  | 死亡溶解：对角色 Mesh 各材质槽生成 MID，逐帧把材质与 Niagara `NS_Dissolve` 的 `Dissolve` 参数从 1 驱动到 0，溶解完 `Deactivate` 并销毁组件 |
+| PlayEffectByTransform | E_EffectType（Type），FTransform（Transform） | /  | 世界位置 + 朝向瞬发特效（如命中火花）：调用方传 `Make Transform(ImpactPoint, ImpactNormal→Rotator)`，与附着式 `PlayEffect` 分工 |
 
 > **数据驱动**：特效资产与播放规则（是否挂接、生命周期）来自 `ST_EffectData` / `DT_Effects`，`PlayEffect` 不接受资产引用 —— 避免调用方 Cast 具体特效蓝图。
 >
@@ -244,6 +245,8 @@ PlayPerfectDodgeEndSound() 【内部函数】
 > **⚠️ 取组件**：接口总览未新增 `GetEffectComponent`（`BPI_CharacterBase` 仍为 11），调用方如何取得目标角色的 `BPC_Effect` 需确认；若需经基类获取，应补 `BPI_CharacterBase` 函数并同步接口总数。
 >
 > **溶解驱动（死亡）**：`BPC_Combat`（玩家）/ `BPC_AttackTrace`（敌人）在死亡蒙太奇 `On Completed` 处调 `StartDissolve(Duration)`。`BPC_Effect` 对 Mesh 各材质槽创建 MID，逐帧驱动材质与 `NS_Dissolve` 的 `Dissolve` 参数 1→0，灰尘只在溶解边缘出现；溶解完 `Deactivate` 并销毁组件。**敌人溶解完销毁 Actor；玩家尸体保留并与死亡 UI 对齐。** 敌人侧先由 `AN_Enemy_DeathToRagdoll` 切 Ragdoll，再走溶解。
+>
+> **`PlayEffect` vs `PlayEffectByTransform`**：`PlayEffect` 为附着式（挂到组件 / Socket、跟随），适合持续 / 附着类特效；`PlayEffectByTransform` 为世界位置 + 朝向瞬发（`FTransform`），适合命中火花等一次性世界特效。命中分流规则（完美闪避 / 无敌不播、`Blocked`→`BlockSpark`、其余→`HitSpark`）见 [docs/02](02-player.md)（玩家）/ [docs/03](03-enemy.md)（敌人）。
 
 ### 2）CharacterBase 数据类型
 
@@ -315,8 +318,10 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | DeathDissolve  | 死亡溶解 |
 | ExecutionBurst | 处决爆发 |
 | SweepDust      | 横扫扬尘 |
+| BlockSpark     | 格挡火花 |
+| None           | 空值保护（默认 / 无特效） |
 
-> **共 4 个值，追加在末尾。** 由 `PlayEffect` 作为查 `DT_Effects` 的键；新增类型只在末尾追加，禁止插中间。
+> **共 6 个值，追加在末尾。** 由 `PlayEffect` / `PlayEffectByTransform` 作为查 `DT_Effects` 的键；新增类型只在末尾追加，禁止插中间。`None` 作空值 / 默认保护；`PerfectBlockSpark` / `GuardBreakSpark` 暂缓（后续在末尾追加）。
 >
 > **⚠️ 待确认**：武器刀光迁到特效层后由 `BPI_Effect.SetEffectActive` 开合，需要一个对应的 `E_EffectType` 值（如 `WeaponTrail`）；当前是否已加入该值以编辑器为准，若已加入请在表末尾补一行。
 

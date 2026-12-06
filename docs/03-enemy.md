@@ -51,6 +51,8 @@
 | PlayEnemyKnockDown      | /                              | /    | 播放敌人专用倒地 Montage，不带返回值（使用 `PlayMontage`）          |
 | PlayEnemyDeath | E_DeathType | / | 按 `DeathType` 播放敌人死亡蒙太奇；蒙太奇 `On Completed` 时调 `BPI_Effect.StartDissolve` 驱动 Mesh 溶解（各材质槽生成 MID、`NS_Dissolve` 的 `Dissolve` 参数 1→0、灰尘只在边缘），溶解完销毁 Actor；Ragdoll 由 `AN_Enemy_DeathToRagdoll` 先切换 |
 
+> **命中特效（攻击方分流）**：敌人攻击命中后，`BPC_AttackTrace` 按目标 `BPI_Attribute.ReceiveDamage` 的返回值分流，经 `BPI_Effect.PlayEffectByTransform` 在命中点瞬发：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`；`FTransform` 由 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 构造。玩家侧同理由 `BPC_Combat` 处理。
+
 #### （3）BPI_AI
 
 | 方法名                     | 输入                             | 输出        | 作用                        |

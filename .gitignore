@@ -19,6 +19,9 @@ Content/FreeSword_Animation/
 Content/SampleAnimationPack/
 Content/Fab/
 
+# ---------- 第三方 VFX 贴图库（~400MB，用 Fab 重新下载即可，不入库）----------
+Content/Code/Textures/
+
 # ---------- 引擎 / 个人临时 ----------
 Content/Developers/
 Content/Collections/

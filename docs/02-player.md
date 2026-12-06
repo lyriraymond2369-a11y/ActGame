@@ -168,6 +168,8 @@ Tick 每帧：
 > **格挡 CD 已迁入 `BPI_ActionState`**（与闪避 CD 对称）：`CanGuard` / `UpdateGuardCD` / `ClearGuardCD`。
 > 原 `BPI_Combat.SetLastGuardEndTime` 已删除。
 
+> **命中特效（攻击方分流）**：玩家攻击命中后，`BPC_Combat` 按目标 `BPI_Attribute.ReceiveDamage` 的返回值分流，经 `BPI_Effect.PlayEffectByTransform` 在命中点瞬发：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`；`FTransform` 由 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 构造。敌人侧同理由 `BPC_AttackTrace` 处理。
+
 #### （6）BPI_LockOn
 
 | 方法名              | 输入  | 输出            | 作用        |

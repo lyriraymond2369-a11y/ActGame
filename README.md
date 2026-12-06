@@ -64,12 +64,14 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.5 | 特效层 | 新增独立特效组件 `BPC_Effect` + 接口 `BPI_Effect`，所有 Character 统一挂载；新增参数化接口函数 `PlayEffect(E_EffectType, Vector3, bool, SceneComponent, Name)`（接口 +1，合计 133 → 134）；新增 `E_EffectType` 枚举（`HitSpark` / `DeathDissolve` / `ExecutionBurst` / `SweepDust`）、`ST_EffectData`（`EffectAsset` / `bAttachDefault` / `LifeSpan`）与 `DT_Effects` 数据表；特效资产与播放规则统一由数据表驱动，调用方只传类型、不传资产引用（避免跨组件 Cast 具体蓝图）；特效层只执行生成与生命周期，不判断生死 / 状态 / 距离；刀光（两段式持续特效）迁移与命中火花接入待后续 | 作者  |
 | 2026.12.5 | 玩家死亡 UI 与重开闭环 | 死亡 UI 全链路落地：新建 `WBP_DeathScreen`（`YouDiedText` / `PromptText` + `FadeIn` 淡入动画）与接口 `WBPI_DeathScreen.ShowDeath()`；新建 `BPI_PlayerController`（`ShowDeathScreen` / `RestartGame`；重开函数原定名 `RestartLevel` 因与 UE 内置重名改为 `RestartGame`）；`BPC_Combat` 在死亡蒙太奇 `On Completed` 委托上 `GetPlayerController` → Cast To `BPI_PlayerController` → `ShowDeathScreen()`（含蒙太奇未完成的兜底判定）；`BP_PlayerController.ShowDeathScreen` 内 `Create Widget` → `AddToViewport` → 经 `WBPI_DeathScreen` 消息调 `ShowDeath()` → `SetInputMode(UI Only)` → `SetKeyboardFocus`，`bDeathScreenShown` 守卫防重；`WBP_DeathScreen` 重写 `OnKeyDown`（任意键）→ `BPI_PlayerController.RestartGame()` → `OpenLevel(L_Start)`（含重复重启守卫）；修复「重开后输入失灵」：`BP_PlayerController.BeginPlay` 无条件 `SetInputMode(Game Only)` + `SetFocusToGameViewport`，保证 Slate 焦点与输入模式回游戏视口；接口数 134 → 137（`BPI_PlayerController` +2、`WBPI_DeathScreen` +1） | 作者  |
 | 2026.12.5 | 死亡溶解特效 | 新增 `BPI_Effect.StartDissolve(float Duration)` 接口函数（接口数 137 → 138）；`BPC_Effect` 负责玩家与敌人骨骼网格体的溶解驱动：死亡蒙太奇完成后，对 Mesh 各材质槽创建 MID，逐帧驱动材质与 Niagara `NS_Dissolve` 的 `Dissolve` 参数（1→0），灰尘只在溶解边缘出现，溶解完 `Deactivate` 并销毁组件；`BPC_Combat`（玩家）与 `BPC_AttackTrace`（敌人）在死亡蒙太奇 `On Completed` 处分别调用，敌人溶解完销毁 Actor，玩家尸体保留并与死亡 UI 对齐；接口 +1，合计 138 | 作者  |
+| 2026.12.5 | 受击 / 格挡特效接入 | 新增【接口】`BPI_Effect.PlayEffectByTransform(E_EffectType, FTransform)`：世界位置 + 朝向瞬发特效，与附着式 `PlayEffect` 分工（接口数 138 → 139）；`E_EffectType` 末尾追加 `BlockSpark` 与空值保护 `None`（`PerfectBlockSpark` / `GuardBreakSpark` 暂缓）；`DT_Effects` 新增 `HitSpark` / `BlockSpark` 行；`BPC_Combat`（玩家攻击）与 `BPC_AttackTrace`（敌人攻击）的命中分支改为由攻击方按 `BPI_Attribute.ReceiveDamage` 返回值分流选特效：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`，位置与朝向经 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 传入；受击 / 格挡特效链路已联通 | 作者  |
 
 ---
 
 ## 目录
 
 - [总纲](#总纲)
+- [计划](#计划)
 - [规范](#规范)
 - [接口总览](#0接口总览)
 - [CharacterBase](docs/01-character-base.md)
@@ -337,7 +339,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
 | BPI_Motor                | Code/ActorComponent/Motor          | 9   | BPC_Motor          |
-| BPI_Effect               | Code/ActorComponent/Effect         | 3   | BPC_Effect         |
+| BPI_Effect               | Code/ActorComponent/Effect         | 4   | BPC_Effect         |
 | BPI_WeaponBase           | Code/Weapon                        | 2   | BP_WeaponBase      |
 | BPI_GameState            | Code/GameState                     | 3   | 待接入                |
 | BPI_Player               | Player                             | 12  | BP_Player          |
@@ -354,7 +356,38 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | WBPI_DeathScreen         | Player/UI/DeathScreen              | 1   | WBP_DeathScreen    |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 138 个接口函数。
+合计 139 个接口函数。
+
+---
+
+## 计划
+
+> 本模块记录已确认、尚未实施的工作项（截至 2026.12.5）。完成一项后移入「历史」；优先级自上而下。
+
+### 一、近期（零件就绪，优先做）
+
+| #   | 事项                | 说明                                                                                                                                  | 依赖                        |
+| --- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| 1   | ✅ 受击 / 格挡特效（已接入）     | `HitSpark` / `BlockSpark` 已接入 `BPC_Combat` / `BPC_AttackTrace` 攻击方命中分流（2026.12.5，`PlayEffectByTransform`）；剩余完美格挡 / 破韧火花：`E_EffectType` 追加 `PerfectBlockSpark` / `GuardBreakSpark` 后同法接入 | Niagara 资产（剩余两个）         |
+| 2   | AI 感知：听觉          | AI Perception 增加 Hearing 配置；玩家攻击 / 奔跑时打 `Report Noise Event` 引怪                                                                   | 无                         |
+| 3   | AI 感知：受击          | 受击后把 Attacker 写入黑板 `TargetActor`，背后偷袭时敌人转身                                                                                            | 无                         |
+| 4   | 判定框可视化调试          | `BPC_Combat` / `BPC_AttackTrace` 的 Box Trace 处加调试开关 + `DrawDebugBox`（audit ⑪ 调招盲区）                                                   | 无                         |
+
+### 二、中期（内容扩展）
+
+| #   | 事项            | 说明                                                                                                       | 依赖               |
+| --- | ------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
+| 5   | AI 招式扩展       | 现有三招（`Sweep` / `Common1` / `Common2`）之外扩展蓄力重击、突进连段等；选招加条件（如玩家格挡时选破防招）                                            | 每招一套攻击 Montage   |
+| 6   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点                                  | Niagara 资产       |
+| 7   | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
+| 8   | 胜利 / 清场闭环     | `BP_GameState` 统计存活敌人 → 全灭 → 胜利 UI（复用死亡 UI 模式）；等第 7 项落地                                                       | 多关卡              |
+
+### 三、长期 / 押后
+
+| #   | 事项        | 说明                                                                                                         | 依赖             |
+| --- | --------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
+| 9   | 地图探索      | 跨越（Vault，MotionWarping 已有基础）→ 攀爬（Ledge 检测 + IK）→ 摆荡（物理绳索）；需专门关卡支撑                                          | 关卡设计 + 动画/IK   |
+| 10  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正、敌人攻击决策前检查玩家 `Execute` 状态 | 无              |
 
 ---
 
