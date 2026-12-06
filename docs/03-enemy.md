@@ -63,7 +63,8 @@
 | AI_TryEnterState        | E_AIState（NewState）            | bool      | 带优先级闸门的状态进入，返回是否进入。**受击 / 死亡走这个** |
 | AI_ReturnToInitialState | /                              | /         | 动作结束后回流：有目标 → `Chase`，无目标 → `Idle` |
 | AI_IsAlive              | /                              | bool      | 角色当前是否活着                  |
-| AI_HandleSight          | Actor，bool（bSensed）           | /         | 处理视觉感知的进入/丢失。**只维护感知池，不改状态** |
+| AI_HandleSight          | Actor，bool（bSensed）           | /         | 处理**视觉**感知的进入/丢失。**只维护感知池，不改状态** |
+| AI_HandleHearing        | Actor，bool（bSensed）           | /         | 处理**听觉**感知的进入/丢失，记录听见时刻进 `HeardActors`，供 `PickTarget` 选时间最近的目标。**只维护感知池，不改状态** |
 | AI_GetHitStamp          | /                              | int       | 取当前受击戳，供表现层读取             |
 | AI_ConsumeHit           | int（Stamp）                    | bool      | 表现层回写已消费的戳，返回是否已全部消费完     |
 
@@ -108,6 +109,18 @@
 ##### 二，E_Team（已移至 [CharacterBase 数据类型](01-character-base.md)）
 
 **E_Team 属于 CharacterBase 层：阵营是所有角色的固有属性，与敌人无关。见上文的 CharacterBase 枚举。**
+
+##### 三，E_SenseType（感知类型）
+
+> 资产：`Enemy/Enum/E_SenseType`。`AIC_EnemyBase` 的 `On Target Perception Updated` 用它区分感知来源。
+
+| 枚举值     | 枚举含义 |
+| ------- | ---- |
+| None    | 无感知  |
+| Sight   | 视觉   |
+| Hearing | 听觉   |
+
+**分流：`Sight` → `AI_HandleSight`，`Hearing` → `AI_HandleHearing`（视觉分支在前、听觉在后）。**
 
 ---
 
@@ -175,6 +188,33 @@ Tick
 **⚠️ `UpdatePerception` 不做距离剔除** —— 视野范围由感知系统负责，两处都判会导致每帧反复增删。距离判断属于 `RefreshTarget` 的「选谁」，不属于「谁还在」。
 
 **⚠️ 不要给 `BB.DisToTarget` 加黑板观察者** —— 它每帧都变。需要距离条件时用布尔键（如 `bInAttackRange`），只在跨阈值时写。
+
+#### 感知：视觉 / 听觉与 `PickTarget` 优先级
+
+**感知来源由 `AIC_EnemyBase` 配置（Sight + Hearing，`Detect Enemies Only`），`On Target Perception Updated` 按 `E_SenseType` 分流：`Sight` → `AI_HandleSight`，`Hearing` → `AI_HandleHearing`（视觉分支在前、听觉在后）。**
+
+```
+AI_HandleSight(Target, Sensed)    → 维护视觉感知池
+AI_HandleHearing(Target, Sensed)  → 记录 / 清除 HeardActors 中的听见时刻
+```
+
+**`BPC_AI` 听觉数据：**
+
+```
+HeardActors   Map<Actor, Float>   听见过的 Actor → 最近一次听见的时间戳
+HeardMemory   Float              听觉记忆过期时长（超时即从 HeardActors 清理）
+```
+
+**`PickTarget` / `RefreshTarget` 优先级：受击 > 视觉 > 听觉**
+
+```
+① 受击层：受击后把 Attacker 设为目标（预留坑位，尚未实施）
+② 视觉层：从视觉感知池取「最近」的敌人
+③ 听觉层：从 HeardActors 取「时间最近」的敌人；选前先按 HeardMemory 清理过期项
+视觉与听觉同层时取「时间最近」；当前目标仍有效则保持（粘性），避免每帧抖动
+```
+
+**玩家侧发声：`BP_Player` 处于 `Locomotion` 且速度达标时 `Report Noise Event`（Loudness 0.5 / MaxRange 1200 / Tag "Footstep"），奔跑脚步即可引怪。**
 
 #### `BTS_UpdateAIState` 决策流程
 

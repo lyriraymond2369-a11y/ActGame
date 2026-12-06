@@ -108,6 +108,8 @@ Tick 每帧：
   │       Elapsed < 0.2 ? → Push(E_Dodge)（闪避；方案 A：格挡中先 ExitGuard，不回格挡）
   ├─ 奔跑判定：Pressed && (Now - ShiftPressStartTime) >= 0.2 && 有移动输入
   │     → E_MoveState = Run
+  ├─ 脚步声（供敌人听觉）：处于 Locomotion 且速度达标 → Report Noise Event
+  │     （Loudness 0.5 / MaxRange 1200 / Tag "Footstep"）
   └─ bWasShiftPressed = Pressed
 ```
 
