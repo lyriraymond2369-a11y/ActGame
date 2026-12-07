@@ -67,6 +67,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.5 | 受击 / 格挡特效接入 | 新增【接口】`BPI_Effect.PlayEffectByTransform(E_EffectType, FTransform)`：世界位置 + 朝向瞬发特效，与附着式 `PlayEffect` 分工（接口数 138 → 139）；`E_EffectType` 末尾追加 `BlockSpark` 与空值保护 `None`（`PerfectBlockSpark` / `GuardBreakSpark` 暂缓）；`DT_Effects` 新增 `HitSpark` / `BlockSpark` 行；`BPC_Combat`（玩家攻击）与 `BPC_AttackTrace`（敌人攻击）的命中分支改为由攻击方按 `BPI_Attribute.ReceiveDamage` 返回值分流选特效：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`，位置与朝向经 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 传入；受击 / 格挡特效链路已联通 | 作者  |
 | 2026.12.6 | AI 听觉感知与奔跑脚步声 | 新增 `E_SenseType` 枚举（`None` / `Sight` / `Hearing`，`Enemy/Enum`）；`BPI_AI` 新增【接口】`AI_HandleHearing(Target, Sensed)`（9 → 10，合计 140）；`BPC_AI` 新增 `HeardActors`（`Map<Actor, Float>`）与 `HeardMemory`，`PickTarget` 改为三层优先级：视觉（取最近）> 听觉（取时间最近、按 `HeardMemory` 过期清理）；`AIC_EnemyBase` 配置 Hearing 感知（`Detect Enemies Only`）并在 `On Target Perception Updated` 按 `E_SenseType` 分流（视觉分支在前、听觉在后）；玩家侧 `BP_Player` 在 Locomotion 且速度达标时 `Report Noise Event`（Loudness 0.5 / MaxRange 1200 / Tag "Footstep"）；感知优先级规则：受击 > 视觉 > 听觉，视觉与听觉同层取时间最近 | 作者  |
 | 2026.12.7 | 受击感知 | 新增【接口】`BPI_AI.AI_HandleHit(AttackerActor)`（10 → 11，合计 141）；`BPC_AI` 新增 `HitTarget` / `HitTargetTime` / `HitMemory`（5s），受击记忆与听觉同构：`AI_HandleHit` 写入目标 + 刷新时间戳；`PickTarget` 扩为三层优先级——受击（带记忆，最高）> 视觉（最近）> 听觉（时间最近），各层按各自记忆时长自动过期清理，不再一次性消费 `HitTarget`；`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知受击来源；受击后敌人由 Chase 朝向自然面向玩家（不单独做转身逻辑）；仅玩家攻击敌人触发，敌人攻击玩家不触发 | 作者  |
+| 2026.12.7 | 冲刺斩穿刺效果 | 新增敌人冲刺斩穿刺支持：`ANS_PierceWindow`（{动画通知}，放置于冲刺斩蒙太奇的攻击窗口期间）；`BPI_CharacterBase` 新增【接口】`GetCapsuleComponent()`（11 → 12）；`BPI_Combat` 新增【接口】`SetPierceWindow(bool)`（12 → 13）；`BPC_Combat` 实现穿刺窗口：开启时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复胶囊体对 `Enemy` 通道的 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭；接口数：`BPI_CharacterBase` 11 → 12，`BPI_Combat` 12 → 13，合计 141 → 143 | 作者  |
 
 ---
 
@@ -337,7 +338,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 | 接口                       | 目录                                 | 函数数 | 对应实现               |
 | ------------------------ | ---------------------------------- | --- | ------------------ |
-| BPI_CharacterBase        | Code/Interface                     | 11  | 无（纯接口，所有组件获取的统一入口） |
+| BPI_CharacterBase        | Code/Interface                     | 12  | 无（纯接口，所有组件获取的统一入口） |
 | BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
 | BPI_Motor                | Code/ActorComponent/Motor          | 9   | BPC_Motor          |
@@ -349,7 +350,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_ActionState          | Player/Component/ActionState       | 12  | BPC_ActionState    |
 | BPI_BufferInput          | Player/Component/BufferInput       | 3   | BPC_BufferInput    |
 | BPI_CameraDirector       | Player/Component/CameraDirector    | 3   | BPC_CameraDirector |
-| BPI_Combat               | Player/Component/Combat            | 12   | BPC_Combat         |
+| BPI_Combat               | Player/Component/Combat            | 13  | BPC_Combat         |
 | BPI_LockOn               | Player/Component/LockOn            | 5   | BPC_LockOn         |
 | BPI_EnemyBase            | Enemy                              | 2   | BP_EnemyBase       |
 | BPI_AttackTrace          | Enemy/Component/AttackTrace        | 9   | BPC_AttackTrace    |
@@ -358,7 +359,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | WBPI_DeathScreen         | Player/UI/DeathScreen              | 1   | WBP_DeathScreen    |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 141 个接口函数。
+合计 143 个接口函数。
 
 ---
 
@@ -373,8 +374,8 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 1   | ✅ 受击 / 格挡特效（已接入）     | `HitSpark` / `BlockSpark` 已接入 `BPC_Combat` / `BPC_AttackTrace` 攻击方命中分流（2026.12.5，`PlayEffectByTransform`）；剩余完美格挡 / 破韧火花：`E_EffectType` 追加 `PerfectBlockSpark` / `GuardBreakSpark` 后同法接入 | Niagara 资产（剩余两个）         |
 | 2   | ✅ AI 感知：听觉（已接入）          | `E_SenseType` 枚举（`None` / `Sight` / `Hearing`）；`BPI_AI` 新增【接口】`AI_HandleHearing(Target, Sensed)`；`BPC_AI` 新增 `HeardActors`（`Map<Actor, Float>`）与 `HeardMemory`，`PickTarget` 视觉优先 / 听觉时间最近（2026.12.6 完成）；`AIC_EnemyBase` Hearing 配置 + `E_SenseType` 分流；玩家攻击 / 奔跑脚步 `Report Noise Event` 引怪 | 无                         |
 | 3   | ✅ AI 感知：受击（已接入）          | 新增【接口】`BPI_AI.AI_HandleHit(AttackerActor)`；`BPC_AI` 新增 `HitTarget` / `HitTargetTime` / `HitMemory`（5s）；`PickTarget` 三层优先级：受击（带记忆）> 视觉 > 听觉；`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` 通知（2026.12.7 完成）；受击后由 Chase 朝向自然面向玩家 | 无                         |
-| 4   | 判定框可视化调试          | `BPC_Combat` / `BPC_AttackTrace` 的 Box Trace 处加调试开关 + `DrawDebugBox`（audit ⑪ 调招盲区）                                                   | 无                         |
-| 5   | 冲刺斩穿刺效果           | 冲刺斩等突进动作的穿刺：攻击判定穿过目标继续位移、多目标命中；预计只需一个 ANS（动画通知）驱动                                                                     | 冲刺斩 Montage + ANS        |
+| 4   | ✅ 判定框可视化调试（已接入）          | `BPC_Combat` / `BPC_AttackTrace` 的 Box Trace 节点接 `Trace Color`（蓝）/ `Trace Hit Color`（红）/ `Draw Time` 调试引脚，命中分支追加 `Draw Debug Sphere` 标出命中点（绿色）；两个组件各自持有 `bShowAttackTraceDebug` 开关（默认关闭，PIE 中临时开启）；已完成，调新招式时随开随用                                                   | 无                         |
+| 5   | ✅ 冲刺斩穿刺效果（已接入） | 冲刺斩穿刺：`ANS_PierceWindow` 放置于冲刺斩蒙太奇的攻击窗口期间；`BPI_Combat.SetPierceWindow(bool)` 开启/关闭玩家胶囊体对 `Enemy` 物体通道的忽略；冲刺斩 Box Trace Multi 保持多目标判定，每个敌人每次冲刺斩只结算一次伤害；`BPI_CharacterBase.GetCapsuleComponent()` 获取胶囊体；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或攻击结束时自动恢复碰撞；接口数：BPI_CharacterBase 11 → 12，BPI_Combat 12 → 13，合计 141 → 143 | 无                         |
 
 ### 二、中期（内容扩展）
 

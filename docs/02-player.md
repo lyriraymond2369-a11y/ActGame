@@ -162,6 +162,7 @@ Tick 每帧：
 | HandleKnockDownCompleted | / | / | 击倒收尾（**接口化**，供投技/处决演出结束后直接调用）：清计时器/标志 + `ReliefPosture` + `UpdateGuardCD` + `ReliefLocomotion`。开头有状态守卫（仅 `KnockDown` 放行） |
 | DoExecution | Actor（TargetActor） | / | 处决入口（攻击者侧，玩家）：对 `CanBeGrabbed` 为真的目标发起处决，与敌人 `BPC_AttackTrace.HandleGrabTransition` 对称。**仅非受控状态可调** |
 | OnGrabLoopStarted | / | / | 处决蒙太奇进入 Loop 段的通知（由 `AN_GrabLoopStart` 触发，双路探测 `BPC_AttackTrace` / `BPC_Combat`） |
+| SetPierceWindow | bool（bActive） | / | 冲刺斩穿刺窗口开关：`true` 时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复为 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭 |
 
 > **位移不再经过 Combat。** `ANS_Move` 直接调 `BPI_Motor.StartMotion` / `StopMotion`，
 > Combat 只负责在动作开始时用 `SetMotionProfile` 下发速度和方向。

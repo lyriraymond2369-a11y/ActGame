@@ -11,6 +11,7 @@
 | `ANS_LandCheck`    | NotifyState | 自有逻辑（不经过 Combat）                       | 落地检测                                      |
 | `ANS_WeaponTrail`  | NotifyState | `BPI_Effect.SetEffectActive`（持续特效开合） | 开合武器刀光（持续特效）的生成区间；刀光已迁移到特效层 |
 | `AN_Cancel`        | Notify      | 目前**未接** `SetCancelWindow`             | 取消窗口时机改由 `ST_AttackData.CancelStart` 数据驱动 |
+| `ANS_PierceWindow` | NotifyState | `BPI_Combat.SetPierceWindow(bool)`         | 放置于冲刺斩蒙太奇的攻击窗口期间：开启时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺结束后恢复 `Block` |
 
 **三个要点：**
 
@@ -27,6 +28,7 @@
    要么删掉这个通知，要么改成让它调 SetCancelWindow —— 别两边都做
 
 ④ ANS_WeaponTrail 改走特效层，不再直接操作武器
+⑤ ANS_PierceWindow 调用 `BPI_Combat.SetPierceWindow`，用于冲刺斩穿刺窗口期间胶囊体对 `Enemy` 通道的 Ignore / Block 切换
    开合刀光改为 BPI_Effect.SetEffectActive（持续特效）
    武器只提供挂接点（Socket），换刀、双持都不用改通知
 ```

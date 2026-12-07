@@ -24,6 +24,7 @@
 | GetCharacterMovement       | /                            | CharacterMovementComponent | 获取角色的移动组件                |
 | GetMeshComponent           | /                            | SkeletalMeshComponent      | 获取角色的骨骼网格体组件             |
 | GetHitBoxComponent         | /                            | BoxComponent               | 获取角色的受击盒                 |
+| GetCapsuleComponent        | /                            | CapsuleComponent           | 获取角色的胶囊体组件（冲刺斩穿刺窗口调整物理通道使用） |
 | GetWeapon                  | /                            | BP_WeaponBase 对象引用         | 获取角色当前武器                 |
 | ApplyImpulse               | Vector3，XYOverride，ZOverride | /                          | 按状态计算当前应施加的冲量            |
 | IsCharacterDead            | /                            | bool                       | 角色是否死亡。**内部即返回 `BPI_Attribute.IsDead`**，只是为 GameState 等全局层提供便捷入口（与 `IsDead` 同源） |
