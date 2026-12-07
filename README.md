@@ -66,6 +66,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.5 | 死亡溶解特效 | 新增 `BPI_Effect.StartDissolve(float Duration)` 接口函数（接口数 137 → 138）；`BPC_Effect` 负责玩家与敌人骨骼网格体的溶解驱动：死亡蒙太奇完成后，对 Mesh 各材质槽创建 MID，逐帧驱动材质与 Niagara `NS_Dissolve` 的 `Dissolve` 参数（1→0），灰尘只在溶解边缘出现，溶解完 `Deactivate` 并销毁组件；`BPC_Combat`（玩家）与 `BPC_AttackTrace`（敌人）在死亡蒙太奇 `On Completed` 处分别调用，敌人溶解完销毁 Actor，玩家尸体保留并与死亡 UI 对齐；接口 +1，合计 138 | 作者  |
 | 2026.12.5 | 受击 / 格挡特效接入 | 新增【接口】`BPI_Effect.PlayEffectByTransform(E_EffectType, FTransform)`：世界位置 + 朝向瞬发特效，与附着式 `PlayEffect` 分工（接口数 138 → 139）；`E_EffectType` 末尾追加 `BlockSpark` 与空值保护 `None`（`PerfectBlockSpark` / `GuardBreakSpark` 暂缓）；`DT_Effects` 新增 `HitSpark` / `BlockSpark` 行；`BPC_Combat`（玩家攻击）与 `BPC_AttackTrace`（敌人攻击）的命中分支改为由攻击方按 `BPI_Attribute.ReceiveDamage` 返回值分流选特效：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`，位置与朝向经 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 传入；受击 / 格挡特效链路已联通 | 作者  |
 | 2026.12.6 | AI 听觉感知与奔跑脚步声 | 新增 `E_SenseType` 枚举（`None` / `Sight` / `Hearing`，`Enemy/Enum`）；`BPI_AI` 新增【接口】`AI_HandleHearing(Target, Sensed)`（9 → 10，合计 140）；`BPC_AI` 新增 `HeardActors`（`Map<Actor, Float>`）与 `HeardMemory`，`PickTarget` 改为三层优先级：视觉（取最近）> 听觉（取时间最近、按 `HeardMemory` 过期清理）；`AIC_EnemyBase` 配置 Hearing 感知（`Detect Enemies Only`）并在 `On Target Perception Updated` 按 `E_SenseType` 分流（视觉分支在前、听觉在后）；玩家侧 `BP_Player` 在 Locomotion 且速度达标时 `Report Noise Event`（Loudness 0.5 / MaxRange 1200 / Tag "Footstep"）；感知优先级规则：受击 > 视觉 > 听觉，视觉与听觉同层取时间最近 | 作者  |
+| 2026.12.7 | 受击感知 | 新增【接口】`BPI_AI.AI_HandleHit(AttackerActor)`（10 → 11，合计 141）；`BPC_AI` 新增 `HitTarget` / `HitTargetTime` / `HitMemory`（5s），受击记忆与听觉同构：`AI_HandleHit` 写入目标 + 刷新时间戳；`PickTarget` 扩为三层优先级——受击（带记忆，最高）> 视觉（最近）> 听觉（时间最近），各层按各自记忆时长自动过期清理，不再一次性消费 `HitTarget`；`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知受击来源；受击后敌人由 Chase 朝向自然面向玩家（不单独做转身逻辑）；仅玩家攻击敌人触发，敌人攻击玩家不触发 | 作者  |
 
 ---
 
@@ -352,44 +353,48 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_LockOn               | Player/Component/LockOn            | 5   | BPC_LockOn         |
 | BPI_EnemyBase            | Enemy                              | 2   | BP_EnemyBase       |
 | BPI_AttackTrace          | Enemy/Component/AttackTrace        | 9   | BPC_AttackTrace    |
-| BPI_AI                   | Enemy/Component/AI                 | 10  | BPC_AI             |
+| BPI_AI                   | Enemy/Component/AI                 | 11  | BPC_AI             |
 | BPI_Execution            | Player/Component/Combat            | 4   | BPC_Combat / BPC_AttackTrace |
 | WBPI_DeathScreen         | Player/UI/DeathScreen              | 1   | WBP_DeathScreen    |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 140 个接口函数。
+合计 141 个接口函数。
 
 ---
 
 ## 计划
 
-> 本模块记录已确认、尚未实施的工作项（截至 2026.12.6）。完成一项后移入「历史」；优先级自上而下。
+> 本模块记录已确认、尚未实施的工作项（截至 2026.12.7）。完成一项后移入「历史」；优先级自上而下。
 
 ### 一、近期（零件就绪，优先做）
 
 | #   | 事项                | 说明                                                                                                                                  | 依赖                        |
 | --- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
 | 1   | ✅ 受击 / 格挡特效（已接入）     | `HitSpark` / `BlockSpark` 已接入 `BPC_Combat` / `BPC_AttackTrace` 攻击方命中分流（2026.12.5，`PlayEffectByTransform`）；剩余完美格挡 / 破韧火花：`E_EffectType` 追加 `PerfectBlockSpark` / `GuardBreakSpark` 后同法接入 | Niagara 资产（剩余两个）         |
-| 2   | ✅ AI 感知：听觉（已接入）          | `E_SenseType` 枚举（`None` / `Sight` / `Hearing`）；`BPI_AI` 新增【接口】`AI_HandleHearing(Target, Sensed)`；`BPC_AI` 新增 `HeardActors`（`Map<Actor, Float>`）与 `HeardMemory`，`PickTarget` 视觉优先 / 听觉时间最近（2026.12.6 完成）；`AIC_EnemyBase` Hearing 配置 + `E_SenseType` 分流；玩家攻击 / 奔跑脚步 `Report Noise Event` 引怪                                                                   | 无                         |
-| 3   | AI 感知：受击          | 受击后把 Attacker 写入黑板 `TargetActor`，背后偷袭时敌人转身；受击结束后强制面向 HitTarget；感知优先级已定：受击 > 视觉 > 听觉（受击 / 听觉取时间最近），受击层留坑位未实施 | 无                         |
+| 2   | ✅ AI 感知：听觉（已接入）          | `E_SenseType` 枚举（`None` / `Sight` / `Hearing`）；`BPI_AI` 新增【接口】`AI_HandleHearing(Target, Sensed)`；`BPC_AI` 新增 `HeardActors`（`Map<Actor, Float>`）与 `HeardMemory`，`PickTarget` 视觉优先 / 听觉时间最近（2026.12.6 完成）；`AIC_EnemyBase` Hearing 配置 + `E_SenseType` 分流；玩家攻击 / 奔跑脚步 `Report Noise Event` 引怪 | 无                         |
+| 3   | ✅ AI 感知：受击（已接入）          | 新增【接口】`BPI_AI.AI_HandleHit(AttackerActor)`；`BPC_AI` 新增 `HitTarget` / `HitTargetTime` / `HitMemory`（5s）；`PickTarget` 三层优先级：受击（带记忆）> 视觉 > 听觉；`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` 通知（2026.12.7 完成）；受击后由 Chase 朝向自然面向玩家 | 无                         |
 | 4   | 判定框可视化调试          | `BPC_Combat` / `BPC_AttackTrace` 的 Box Trace 处加调试开关 + `DrawDebugBox`（audit ⑪ 调招盲区）                                                   | 无                         |
+| 5   | 冲刺斩穿刺效果           | 冲刺斩等突进动作的穿刺：攻击判定穿过目标继续位移、多目标命中；预计只需一个 ANS（动画通知）驱动                                                                     | 冲刺斩 Montage + ANS        |
 
 ### 二、中期（内容扩展）
 
 | #   | 事项            | 说明                                                                                                       | 依赖               |
 | --- | ------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
-| 5   | AI 招式扩展       | 现有三招（`Sweep` / `Common1` / `Common2`）之外扩展蓄力重击、突进连段等；选招加条件（如玩家格挡时选破防招）                                            | 每招一套攻击 Montage   |
-| 6   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点                                  | Niagara 资产       |
-| 7   | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
-| 8   | 胜利 / 清场闭环     | `BP_GameState` 统计存活敌人 → 全灭 → 胜利 UI（复用死亡 UI 模式）；等第 7 项落地                                                       | 多关卡              |
-| 9   | 武器系统优化        | 拔剑 / 收剑过渡（腰间拔剑入场动画与武器绑定切换）、武器装备与切换系统（多武器管理：拾取/切换/对应 Montage 与判定数据）；与特效层刀光挂点、`BPI_WeaponBase` 扩展联动                 | 武器模型 / 拔剑动画 / 多套武器数据 |
+| 6   | AI 招式扩展       | 现有三招（`Sweep` / `Common1` / `Common2`）之外扩展蓄力重击、突进连段等；选招加条件（如玩家格挡时选破防招）                                            | 每招一套攻击 Montage   |
+| 7   | Idle 巡航系统     | 敌人在 Idle 状态下沿巡逻点/巡逻路径移动（`E_AIState` 增 `Patrol` 或复用 Idle + 行为树巡逻分支），与感知系统衔接：发现/听到/受击即中断巡航                    | 巡逻点数据 + BT 节点     |
+| 8   | 玩家背刺          | 玩家从敌人背后攻击触发背刺：背后判定（角度/距离）+ 处决式演出 + 高额伤害；依赖受击感知（已接入）与处决/投技体系                                                  | 背刺 Montage / 判定逻辑 |
+| 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点                                  | Niagara 资产       |
+| 10  | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
+| 11  | 胜利 / 清场闭环     | `BP_GameState` 统计存活敌人 → 全灭 → 胜利 UI（复用死亡 UI 模式）；等第 10 项落地                                                       | 多关卡              |
+| 12  | 武器系统优化        | 拔剑 / 收剑过渡（腰间拔剑入场动画与武器绑定切换）、武器装备与切换系统（多武器管理：拾取/切换/对应 Montage 与判定数据）；与特效层刀光挂点、`BPI_WeaponBase` 扩展联动                 | 武器模型 / 拔剑动画 / 多套武器数据 |
 
 ### 三、长期 / 押后
 
 | #   | 事项        | 说明                                                                                                         | 依赖             |
 | --- | --------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
-| 10  | 地图探索      | 跨越（Vault，MotionWarping 已有基础）→ 攀爬（Ledge 检测 + IK）→ 摆荡（物理绳索）；需专门关卡支撑                                          | 关卡设计 + 动画/IK   |
-| 11  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正、敌人攻击决策前检查玩家 `Execute` 状态 | 无              |
+| 13  | Attack 博弈系统   | 敌人攻击时的攻防博弈：假动作 / 变招 / 压制节奏 / 对玩家格挡与闪避的针对性应对（如骗弹反、追击闪避）；属战斗深度大项，需先完成 AI 招式扩展与巡航                                    | AI 招式扩展 + 设计            |
+| 14  | 地图探索      | 跨越（Vault，MotionWarping 已有基础）→ 攀爬（Ledge 检测 + IK）→ 摆荡（物理绳索）；需专门关卡支撑                                          | 关卡设计 + 动画/IK   |
+| 15  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正、敌人攻击决策前检查玩家 `Execute` 状态 | 无              |
 
 ---
 
