@@ -171,6 +171,8 @@ Tick 每帧：
 > 原 `BPI_Combat.SetLastGuardEndTime` 已删除。
 
 > **命中特效（攻击方分流）**：玩家攻击命中后，`BPC_Combat` 按目标 `BPI_Attribute.ReceiveDamage` 的返回值分流，经 `BPI_Effect.PlayEffectByTransform` 在命中点瞬发：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`；`FTransform` 由 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 构造。敌人侧同理由 `BPC_AttackTrace` 处理。
+>
+> **受击感知通知（仅玩家→敌人）**：命中后 `BPC_Combat` 经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知敌人受击来源，供 `BPC_AI.PickTarget` 以受击记忆（最高优先级）选取目标；受击后敌人由 Chase 朝向自然面向玩家。敌人攻击玩家不触发。
 
 #### （6）BPI_LockOn
 

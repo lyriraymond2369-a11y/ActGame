@@ -65,6 +65,7 @@
 | AI_IsAlive              | /                              | bool      | 角色当前是否活着                  |
 | AI_HandleSight          | Actor，bool（bSensed）           | /         | 处理**视觉**感知的进入/丢失。**只维护感知池，不改状态** |
 | AI_HandleHearing        | Actor，bool（bSensed）           | /         | 处理**听觉**感知的进入/丢失，记录听见时刻进 `HeardActors`，供 `PickTarget` 选时间最近的目标。**只维护感知池，不改状态** |
+| AI_HandleHit            | Actor（AttackerActor）          | /         | 记录受击来源：写入 `HitTarget` 并刷新 `HitTargetTime`（受击记忆，与听觉同构）。**只维护目标记忆，不改状态** |
 | AI_GetHitStamp          | /                              | int       | 取当前受击戳，供表现层读取             |
 | AI_ConsumeHit           | int（Stamp）                    | bool      | 表现层回写已消费的戳，返回是否已全部消费完     |
 
@@ -198,21 +199,26 @@ AI_HandleSight(Target, Sensed)    → 维护视觉感知池
 AI_HandleHearing(Target, Sensed)  → 记录 / 清除 HeardActors 中的听见时刻
 ```
 
-**`BPC_AI` 听觉数据：**
+**`BPC_AI` 感知记忆数据：**
 
 ```
 HeardActors   Map<Actor, Float>   听见过的 Actor → 最近一次听见的时间戳
 HeardMemory   Float              听觉记忆过期时长（超时即从 HeardActors 清理）
+HitTarget     Actor              最近一次受击来源
+HitTargetTime Float              最近一次受击的时间戳
+HitMemory     Float              受击记忆过期时长（默认 5s）
 ```
 
-**`PickTarget` / `RefreshTarget` 优先级：受击 > 视觉 > 听觉**
+**`PickTarget` / `RefreshTarget` 优先级：受击（带记忆） > 视觉（最近） > 听觉（时间最近）**
 
 ```
-① 受击层：受击后把 Attacker 设为目标（预留坑位，尚未实施）
+① 受击层：HitTarget 在 HitMemory 内有效 → 直接选 HitTarget（最高优先级）；过期后清空
 ② 视觉层：从视觉感知池取「最近」的敌人
 ③ 听觉层：从 HeardActors 取「时间最近」的敌人；选前先按 HeardMemory 清理过期项
-视觉与听觉同层时取「时间最近」；当前目标仍有效则保持（粘性），避免每帧抖动
+各层按各自记忆时长自动过期清理；当前目标仍有效则保持（粘性），避免每帧抖动
 ```
+
+**受击来源接入：`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知。仅玩家攻击敌人触发，敌人攻击玩家不触发。受击后敌人由 Chase 朝向自然面向玩家，不单独做转身逻辑。**
 
 **玩家侧发声：`BP_Player` 处于 `Locomotion` 且速度达标时 `Report Noise Event`（Loudness 0.5 / MaxRange 1200 / Tag "Footstep"），奔跑脚步即可引怪。**
 
