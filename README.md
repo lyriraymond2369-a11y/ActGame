@@ -68,6 +68,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.6 | AI 听觉感知与奔跑脚步声 | 新增 `E_SenseType` 枚举（`None` / `Sight` / `Hearing`，`Enemy/Enum`）；`BPI_AI` 新增【接口】`AI_HandleHearing(Target, Sensed)`（9 → 10，合计 140）；`BPC_AI` 新增 `HeardActors`（`Map<Actor, Float>`）与 `HeardMemory`，`PickTarget` 改为三层优先级：视觉（取最近）> 听觉（取时间最近、按 `HeardMemory` 过期清理）；`AIC_EnemyBase` 配置 Hearing 感知（`Detect Enemies Only`）并在 `On Target Perception Updated` 按 `E_SenseType` 分流（视觉分支在前、听觉在后）；玩家侧 `BP_Player` 在 Locomotion 且速度达标时 `Report Noise Event`（Loudness 0.5 / MaxRange 1200 / Tag "Footstep"）；感知优先级规则：受击 > 视觉 > 听觉，视觉与听觉同层取时间最近 | 作者  |
 | 2026.12.7 | 受击感知 | 新增【接口】`BPI_AI.AI_HandleHit(AttackerActor)`（10 → 11，合计 141）；`BPC_AI` 新增 `HitTarget` / `HitTargetTime` / `HitMemory`（5s），受击记忆与听觉同构：`AI_HandleHit` 写入目标 + 刷新时间戳；`PickTarget` 扩为三层优先级——受击（带记忆，最高）> 视觉（最近）> 听觉（时间最近），各层按各自记忆时长自动过期清理，不再一次性消费 `HitTarget`；`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知受击来源；受击后敌人由 Chase 朝向自然面向玩家（不单独做转身逻辑）；仅玩家攻击敌人触发，敌人攻击玩家不触发 | 作者  |
 | 2026.12.7 | 冲刺斩穿刺效果 | 新增敌人冲刺斩穿刺支持：`ANS_PierceWindow`（{动画通知}，放置于冲刺斩蒙太奇的攻击窗口期间）；`BPI_CharacterBase` 新增【接口】`GetCapsuleComponent()`（11 → 12）；`BPI_Combat` 新增【接口】`SetPierceWindow(bool)`（12 → 13）；`BPC_Combat` 实现穿刺窗口：开启时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复胶囊体对 `Enemy` 通道的 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭；接口数：`BPI_CharacterBase` 11 → 12，`BPI_Combat` 12 → 13，合计 141 → 143 | 作者  |
+| 2026.12.8 | 敌人巡航系统与移动速度控制 | Idle 巡航链路落地：新增 `BP_PatrolRoute`（`Code/Actors/PatrolRoute`，有序巡逻点 SceneComponent 数组，编辑器可配）与 `BPI_PatrolRoute` 接口（`GetPatrolPoint` / `GetPatrolPointCount`，+2）；`BPI_AI` 新增【接口】`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`（11 → 14），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板新增 `InterestPoint`（Vector）与 `PatrolIndex`（Integer）；`BPI_EnemyBase` 新增 `GetPatrolRoute`（2 → 3），`BP_EnemyBase` 增加 Instance Editable 的 `PatrolRoute` 变量供关卡逐实例指定；行为树新增 `BT_EB_Patrol` 子树与 `BTT_UpdatePatrolPoint`（按索引取点 → 写 `InterestPoint` → MoveTo + Wait 循环，感知/受击自动中断，目标丢失后从当前 `PatrolIndex` 续巡）；移动速度分层：`BPI_Motor` 新增 `SetMoveSpeed`（9 → 10），巡航与追击分速（`BP_EnemyBase` 控制 `MaxWalkSpeed`），`BTS_UpdateAIState` 以 `InterpSpeed` 平滑转向；接口数 143 → 150（BPI_PatrolRoute +2、BPI_AI +3、BPI_EnemyBase +1、BPI_Motor +1） | 作者  |
 
 ---
 
@@ -341,7 +342,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_CharacterBase        | Code/Interface                     | 12  | 无（纯接口，所有组件获取的统一入口） |
 | BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
-| BPI_Motor                | Code/ActorComponent/Motor          | 9   | BPC_Motor          |
+| BPI_Motor                | Code/ActorComponent/Motor          | 10  | BPC_Motor          |
 | BPI_Effect               | Code/ActorComponent/Effect         | 4   | BPC_Effect         |
 | BPI_WeaponBase           | Code/Weapon                        | 2   | BP_WeaponBase      |
 | BPI_GameState            | Code/GameState                     | 3   | 待接入                |
@@ -352,14 +353,15 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_CameraDirector       | Player/Component/CameraDirector    | 3   | BPC_CameraDirector |
 | BPI_Combat               | Player/Component/Combat            | 13  | BPC_Combat         |
 | BPI_LockOn               | Player/Component/LockOn            | 5   | BPC_LockOn         |
-| BPI_EnemyBase            | Enemy                              | 2   | BP_EnemyBase       |
+| BPI_EnemyBase            | Enemy                              | 3   | BP_EnemyBase       |
 | BPI_AttackTrace          | Enemy/Component/AttackTrace        | 9   | BPC_AttackTrace    |
-| BPI_AI                   | Enemy/Component/AI                 | 11  | BPC_AI             |
+| BPI_AI                   | Enemy/Component/AI                 | 14  | BPC_AI             |
+| BPI_PatrolRoute          | Code/Actors/PatrolRoute            | 2   | BP_PatrolRoute     |
 | BPI_Execution            | Player/Component/Combat            | 4   | BPC_Combat / BPC_AttackTrace |
 | WBPI_DeathScreen         | Player/UI/DeathScreen              | 1   | WBP_DeathScreen    |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 143 个接口函数。
+合计 150 个接口函数。
 
 ---
 
@@ -381,13 +383,13 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 | #   | 事项            | 说明                                                                                                       | 依赖               |
 | --- | ------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
-| 6   | AI 招式扩展       | 现有三招（`Sweep` / `Common1` / `Common2`）之外扩展蓄力重击、突进连段等；选招加条件（如玩家格挡时选破防招）                                            | 每招一套攻击 Montage   |
-| 7   | Idle 巡航系统     | 敌人在 Idle 状态下沿巡逻点/巡逻路径移动（`E_AIState` 增 `Patrol` 或复用 Idle + 行为树巡逻分支），与感知系统衔接：发现/听到/受击即中断巡航                    | 巡逻点数据 + BT 节点     |
-| 8   | 玩家背刺          | 玩家从敌人背后攻击触发背刺：背后判定（角度/距离）+ 处决式演出 + 高额伤害；依赖受击感知（已接入）与处决/投技体系                                                  | 背刺 Montage / 判定逻辑 |
-| 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点                                  | Niagara 资产       |
+| 6   | AI 招式扩展       | 现有三招（`Sweep` / `Common1` / `Common2`）之外扩展蓄力重击、突进连段等；选招加条件（如玩家格挡时选破防招） | 每招一套攻击 Montage；任务包 `DESIGN-ATK-EXPAND` |
+| 7   | ✅ Idle 巡航系统（已接入） | `BP_PatrolRoute` + `BPI_PatrolRoute`（点/数量）；`BPI_AI` 三个巡航接口（`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板 `InterestPoint` / `PatrolIndex`；`BP_EnemyBase.PatrolRoute`（逐实例指定）+ `BPI_EnemyBase.GetPatrolRoute`；`BT_EB_Patrol` + `BTT_UpdatePatrolPoint`（MoveTo + Wait 循环，感知/受击中断，丢失目标续巡）；移动速度分层 `BPI_Motor.SetMoveSpeed`（巡航/追击分速，`BTS_UpdateAIState` InterpSpeed 转向）；接口数 143 → 150（2026.12.8 完成） | 无；任务包 `CRUISE-01~05` |
+| 8   | 玩家背刺          | 玩家从敌人背后攻击触发背刺：背后判定（角度/距离）+ 处决式演出 + 高额伤害；依赖受击感知（已接入）与处决/投技体系 | 背刺 Montage / 判定逻辑；任务包 `DESIGN-BACKSTAB` |
+| 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点 | Niagara 资产；任务包 `FX-01` |
 | 10  | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
 | 11  | 胜利 / 清场闭环     | `BP_GameState` 统计存活敌人 → 全灭 → 胜利 UI（复用死亡 UI 模式）；等第 10 项落地                                                       | 多关卡              |
-| 12  | 武器系统优化        | 拔剑 / 收剑过渡（腰间拔剑入场动画与武器绑定切换）、武器装备与切换系统（多武器管理：拾取/切换/对应 Montage 与判定数据）；与特效层刀光挂点、`BPI_WeaponBase` 扩展联动                 | 武器模型 / 拔剑动画 / 多套武器数据 |
+| 12  | 武器系统优化        | 拔剑 / 收剑过渡（腰间拔剑入场动画与武器绑定切换）、武器装备与切换系统（多武器管理：拾取/切换/对应 Montage 与判定数据）；与特效层刀光挂点、`BPI_WeaponBase` 扩展联动 | 武器模型 / 拔剑动画 / 多套武器数据；任务包 `DESIGN-WEAPON` |
 
 ### 三、长期 / 押后
 
@@ -395,7 +397,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | --- | --------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
 | 13  | Attack 博弈系统   | 敌人攻击时的攻防博弈：假动作 / 变招 / 压制节奏 / 对玩家格挡与闪避的针对性应对（如骗弹反、追击闪避）；属战斗深度大项，需先完成 AI 招式扩展与巡航                                    | AI 招式扩展 + 设计            |
 | 14  | 地图探索      | 跨越（Vault，MotionWarping 已有基础）→ 攀爬（Ledge 检测 + IK）→ 摆荡（物理绳索）；需专门关卡支撑                                          | 关卡设计 + 动画/IK   |
-| 15  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正、敌人攻击决策前检查玩家 `Execute` 状态 | 无              |
+| 15  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正、敌人攻击决策前检查玩家 `Execute` 状态 | 无；任务包 `CLEAN-01` |
 
 ---
 

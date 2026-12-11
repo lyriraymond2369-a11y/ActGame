@@ -6,7 +6,7 @@
 
 以下是本次扫描发现、与旧版 README 不一致的地方。已按「实际资产」更新到上文，这里留档备查。
 
-> **注**：本清单是历史扫描留档，文中的「接口总数」累计数字截至当时（最大到 99）；当前权威接口总数以 README「0，接口总览」为准，**合计 143**。
+> **注**：本清单是历史扫描留档，文中的「接口总数」累计数字截至当时（最大到 99）；当前权威接口总数以 README「0，接口总览」为准，**合计 150**。
 
 ### 已修正的文档错误
 
@@ -50,8 +50,11 @@
 ### 需要在编辑器里处理的遗留问题
 
 ```
-① BPI_Combat 里没有 ClearAttackData
-   已确认：计划后续补，暂不处理。补之前切招式不会清旧数据
+① BPI_Combat 里没有 ClearAttackData（降级 P2，暂不立项）
+   属 BPC_Combat 内部职责，无外部调用需求
+   仅当确认「攻击数据残留导致下次攻击误用」的真实 bug 时，
+   再在 BPC_Combat 内部加私有清理函数并单独立项（不新增接口）
+   在此之前不作为待办执行
 
 ② BPI_Interaction 已删除（原为空壳）
 
@@ -87,10 +90,13 @@
    第二个参数类型已经是「方向」了，但 pin 名还叫 HitLoc（位置）
    建议改名为 HitDirection，否则读代码的人会以为要传坐标
 
-⑨ AN_Cancel 尚未接入 SetCancelWindow
-   取消窗口现在由 Combat 按 ST_AttackData.CancelStart 数据驱动
-   AN_Cancel 只引用了 ActionState、没调 SetCancelWindow
-   要么删掉这个通知，要么改成让它调 SetCancelWindow，别两边并存
+⑨ AN_Cancel 已实现 SetCancelWindow（2026.12.11 核对后划掉）
+   原记「空壳 / 尚未接入」已过期
+   实际链路：GetOwner → Cast BPI_Player → GetActionStateComponent
+             → Cast BPI_ActionState → 接口消息 SetCancelWindow
+   被 32 个 Montage 引用（Montage_G_A1_* / Montage_A_A7_* / Montage_Dodge 等）
+   → 处置：不删除、不改动（原「二选一」的前提不成立）
+   取消窗口同时受 ST_AttackData.CancelStart 驱动，二者关系本文不定论
 
 ⑩ 静态弧面刀光已废弃，BP_Slash / BPI_Slash 已删除
    刀光改用 NS_WeaponTrail 的 Ribbon Renderer

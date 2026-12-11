@@ -227,6 +227,7 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | SetGravity         | float（Scale）               | /    | 设置重力倍率           |
 | ResetGravity       | /                           | /    | 重力恢复默认值          |
 | SetMotionScale     | float（Scale）               | /    | 位移速度倍率。完美闪避时降到 0.3 控距离，收尾必须复位为 1.0 |
+| SetMoveSpeed       | float（Speed）               | /    | 设置 `MaxWalkSpeed`。敌人用它做巡航 / 追击分速（见 [docs/03 巡航系统](03-enemy.md)） |
 
 #### （5）BPI_Effect
 

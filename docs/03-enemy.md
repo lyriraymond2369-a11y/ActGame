@@ -34,6 +34,7 @@
 | ----------------------- | --- | ------------------- | ---------------------- |
 | GetAttackTraceComponent | /   | BPC_AttackTrace 对象引用 | 获取 BPC_AttackTrace      |
 | GetAIComponent          | /   | BPC_AI 对象引用          | 获取 BPC_AI               |
+| GetPatrolRoute          | /   | BP_PatrolRoute 对象引用  | 获取本实例指定的巡逻路线（`BP_EnemyBase.PatrolRoute` 为 Instance Editable） |
 
 > `GetMesh`、`GetHitBox`、`GetEnemyAttributeComponent` **已全部上收到** `BPI_CharacterBase`（属性统一走 `GetAttributeComponent`），敌人侧不再各自声明。
 
@@ -68,6 +69,9 @@
 | AI_HandleHit            | Actor（AttackerActor）          | /         | 记录受击来源：写入 `HitTarget` 并刷新 `HitTargetTime`（受击记忆，与听觉同构）。**只维护目标记忆，不改状态** |
 | AI_GetHitStamp          | /                              | int       | 取当前受击戳，供表现层读取             |
 | AI_ConsumeHit           | int（Stamp）                    | bool      | 表现层回写已消费的戳，返回是否已全部消费完     |
+| AI_GetPatrolRoute       | /                              | PatrolRoute 对象引用（`BP_PatrolRoute`），bool（bLoop） | 取当前巡逻路线与是否循环。路线来源为 `BP_EnemyBase.PatrolRoute` |
+| AI_HandlePatrolIndex    | int（NewIndex）                 | /         | 写入当前巡逻点索引 `PatrolIndex`；由 `BTT_UpdatePatrolPoint` 调用，用于按索引取点刷新 `InterestPoint` |
+| AI_ClearPatrolIndex     | /                              | /         | 清空当前巡逻索引 `PatrolIndex` |
 
 > **`AI_SetState` 是内部 `ApplyState` 的薄包装** —— 真正写状态的是 `ApplyState`（写 `CurrentState`、同步 `Blackboard.AIState`、处理受击幂等、执行状态副作用）。
 >
@@ -261,6 +265,44 @@ BTS 拿到令牌 → AI_SetState(Attack)
 ```
 
 **⚠️ 不要让 BTT 申请令牌** —— 若 AI 状态已进 `Attack` 而令牌申请失败，BTT 回退但没人结束攻击，会把 AI 卡在 `Attack`。
+
+---
+
+#### 巡航系统
+
+**Idle 状态下的巡逻链路。决策仍在行为树，`BPC_AI` 只负责存路线与索引。**
+
+**路线资产：**
+
+| 资产 | 位置 | 说明 |
+| --- | --- | --- |
+| `BP_PatrolRoute` | `Code/Actors/PatrolRoute` | 有序巡逻点（SceneComponent 数组），编辑器内可配 |
+| `BPI_PatrolRoute` | `Code/Actors/PatrolRoute` | `GetPatrolPoint(Index)` → 点组件 + 是否有效；`GetPatrolPointCount()` → 点数 |
+
+**挂接：** `BP_EnemyBase.PatrolRoute` 为 Instance Editable，逐实例在关卡里指定路线；`BPI_EnemyBase.GetPatrolRoute()` 取回给 AI 层。
+
+**黑板键与组件变量：**
+
+| 位置 | 名称 | 类型 / 作用 |
+| --- | --- | --- |
+| 黑板 | `InterestPoint` | Vector，`BTTask_MoveTo` 的目标点 |
+| 黑板 | `PatrolIndex` | Integer，当前巡逻点索引 |
+| `BPC_AI` | `PatrolRoute` / `PatrolIndex` / `PatrolDirection` | 路线引用、当前索引、行进方向 |
+
+**行为树子树：** `BT_EB_Patrol`（`Enemy/AI/BehaviourTree/SubTree`）+ 任务 `BTT_UpdatePatrolPoint`（`Enemy/AI/Task`）。
+
+```
+BT_EB_Patrol
+└─ BTT_UpdatePatrolPoint   调 AI_GetPatrolRoute + AI_HandlePatrolIndex
+                          按索引取点 → 写 InterestPoint
+   → BTTask_MoveTo        走向 InterestPoint
+   → BTTask_Wait          到点停留
+   → 循环下一个点
+```
+
+**中断规则：** 感知到目标或受击即中断巡航；目标丢失回到 Idle 后，从当前 `PatrolIndex` 续巡（不重置回第一个点）。
+
+**速度分层：** `BPI_Motor.SetMoveSpeed` 设 `MaxWalkSpeed`；`BP_EnemyBase` 控制巡航与追击两档速度；`BTS_UpdateAIState` 用 `InterpSpeed` 平滑转向，避免刷速度时朝向突变。
 
 ---
 

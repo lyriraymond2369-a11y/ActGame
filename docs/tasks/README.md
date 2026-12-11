@@ -1,0 +1,69 @@
+# 任务包索引（Task Packs）
+
+> 本目录把已敲定的设计方案固化为可执行任务包。用户只需把「关键词」交给对应 AI 模型执行。
+> 执行者约定：**DeepSeek = 机械执行（连线/填表/同步文档）**，**Composer = 涉及全局结构/设计判断的改动**。
+> 所有 AI 遵循：只改指定文件对应的资产；不执行 git commit / push；完成后按包内「回报格式」反馈。
+
+## 关键词表
+
+| 关键词 | 文件 | 执行者 | 前置 | 状态 |
+| --- | --- | --- | --- | --- |
+| `CRUISE-01` | CRUISE-01-patrol-route.md | DeepSeek | 无 | **已完成** |
+| `CRUISE-02` | CRUISE-02-enemy-route-bind.md | DeepSeek | CRUISE-01 | **已完成** |
+| `CRUISE-03` | CRUISE-03-ai-patrol-interfaces.md | DeepSeek | CRUISE-01、CRUISE-02 | **已完成** |
+| `CRUISE-04` | CRUISE-04-move-speed.md | DeepSeek | 无（可与 01~03 并行） | **已完成** |
+| `CRUISE-05` | CRUISE-05-bt-patrol-subtree.md | Composer | CRUISE-01~04 全部完成 | **已完成** |
+| `FX-01` | FX-01-remaining-effects.md | DeepSeek | 无（需 Niagara 资产） | 待执行 |
+| `CLEAN-01` | CLEAN-01-code-cleanup.md | DeepSeek | 无 | **已关闭（拆分）** |
+| `EXEC-01` | EXEC-01-enemy-execute-check.md | DeepSeek | 需编辑器在线 | 待执行 |
+| `RENAME-01` | RENAME-01-poisedamage.md | 用户手动 + DeepSeek 同步文档 | 需先备份 | 待执行 |
+| `SYNC-CRUISE` | SYNC-CRUISE.md | DeepSeek | README 已由 Claude 改完 | 待执行 |
+| `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | 待执行 |
+| `DESIGN-WEAPON` | DESIGN-WEAPON.md | Composer | 无 | 待执行 |
+| `DESIGN-ATK-EXPAND` | DESIGN-ATK-EXPAND.md | Composer | 无 | 待执行 |
+
+## 通用执行规范（每个 AI 都必须遵守）
+
+1. 只改任务包列出的资产 / 文件，不顺手「优化」别处。
+2. 不执行 `git add` / `git commit` / `git push`。
+3. 蓝图接口 / 函数一律按包内给出的**精确名称**创建，不得自行改名。
+4. 无法确认的资产内容（引脚名、参数名、枚举值）标记「需在编辑器核对」，不要猜。
+5. 接口数量必须与包内「接口计数」一致；若发现现状不一致，停止执行并回报差异。
+6. 完成后按格式回报：
+
+```text
+完成：<关键词>
+改动资产：<列表>
+接口数变化：<旧> → <新>
+未完成/偏差：<逐条列出，没有写「无」>
+PIE 验证结果：<按包内验收清单逐条勾选>
+```
+
+## 接口计数基线（2026.12.8，巡航+速度控制完成后）
+
+```text
+合计 150 个接口函数
+BPI_AI 14 / BPI_CharacterBase 12 / BPI_Combat 13 / BPI_CombatFeedBack 13 /
+BPI_Motor 10 / BPI_EnemyBase 3 / BPI_PatrolRoute 2 / BPI_Effect 3 / BPI_AttackTrace 9 ...
+```
+
+巡航链路已完成：合计 **150**（CRUISE-01 +2：BPI_PatrolRoute；CRUISE-02 +1：BPI_EnemyBase.GetPatrolRoute；CRUISE-03 +3：BPI_AI 三接口；CRUISE-04 +1：BPI_Motor.SetMoveSpeed）。
+
+## 下单语句模板
+
+用户派发任务时使用以下语句（每次只派一个包）：
+
+**派给 DeepSeek（执行）**
+   执行任务包：docs/tasks/<KEY>.md
+   规范：docs/tasks/README.md
+   要求：<特殊约束，如先核对再动手 / 缺资产即停止>
+   完成后按 README 回报格式回复；不要 git commit / push。
+
+**派给 Composer（设计/结构）**
+   执行任务包：docs/tasks/<KEY>.md
+   规范：docs/tasks/README.md
+   要求：<只出设计文档 / 指定要读的资产范围 / 不要改范围外内容>
+   完成后回报：设计包→文档路径+需拍板选项清单；执行包→按 README 回报格式。
+
+**回传 Claude（审核/决策）**
+   <KEY> 回报如下：<贴原回报>。请审核、指出偏差，并给出下一包的下单语句。
