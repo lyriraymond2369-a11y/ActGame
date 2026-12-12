@@ -69,6 +69,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.7 | 受击感知 | 新增【接口】`BPI_AI.AI_HandleHit(AttackerActor)`（10 → 11，合计 141）；`BPC_AI` 新增 `HitTarget` / `HitTargetTime` / `HitMemory`（5s），受击记忆与听觉同构：`AI_HandleHit` 写入目标 + 刷新时间戳；`PickTarget` 扩为三层优先级——受击（带记忆，最高）> 视觉（最近）> 听觉（时间最近），各层按各自记忆时长自动过期清理，不再一次性消费 `HitTarget`；`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知受击来源；受击后敌人由 Chase 朝向自然面向玩家（不单独做转身逻辑）；仅玩家攻击敌人触发，敌人攻击玩家不触发 | 作者  |
 | 2026.12.7 | 冲刺斩穿刺效果 | 新增敌人冲刺斩穿刺支持：`ANS_PierceWindow`（{动画通知}，放置于冲刺斩蒙太奇的攻击窗口期间）；`BPI_CharacterBase` 新增【接口】`GetCapsuleComponent()`（11 → 12）；`BPI_Combat` 新增【接口】`SetPierceWindow(bool)`（12 → 13）；`BPC_Combat` 实现穿刺窗口：开启时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复胶囊体对 `Enemy` 通道的 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭；接口数：`BPI_CharacterBase` 11 → 12，`BPI_Combat` 12 → 13，合计 141 → 143 | 作者  |
 | 2026.12.8 | 敌人巡航系统与移动速度控制 | Idle 巡航链路落地：新增 `BP_PatrolRoute`（`Code/Actors/PatrolRoute`，有序巡逻点 SceneComponent 数组，编辑器可配）与 `BPI_PatrolRoute` 接口（`GetPatrolPoint` / `GetPatrolPointCount`，+2）；`BPI_AI` 新增【接口】`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`（11 → 14），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板新增 `InterestPoint`（Vector）与 `PatrolIndex`（Integer）；`BPI_EnemyBase` 新增 `GetPatrolRoute`（2 → 3），`BP_EnemyBase` 增加 Instance Editable 的 `PatrolRoute` 变量供关卡逐实例指定；行为树新增 `BT_EB_Patrol` 子树与 `BTT_UpdatePatrolPoint`（按索引取点 → 写 `InterestPoint` → MoveTo + Wait 循环，感知/受击自动中断，目标丢失后从当前 `PatrolIndex` 续巡）；移动速度分层：`BPI_Motor` 新增 `SetMoveSpeed`（9 → 10），巡航与追击分速（`BP_EnemyBase` 控制 `MaxWalkSpeed`），`BTS_UpdateAIState` 以 `InterpSpeed` 平滑转向；接口数 143 → 150（BPI_PatrolRoute +2、BPI_AI +3、BPI_EnemyBase +1、BPI_Motor +1） | 作者  |
+| 2026.12.12 | 敌人攻击决策检查玩家 Exec | `BTS_UpdateAIState` 进入 Attack 前新增前置检查（EXEC-01）：目标实现 `BPI_Player` →【接口】`GetActionStateComponent` → Cast To `BPI_ActionState` →【接口】`GetActionState() == E_ActionState.Exec` 时跳过 Attack、保持 Chase，处决结束自动恢复；`TargetActor` 有效性复用 Chase 入口③的既有判断、不重复添加；只挡 `Exec`，其他状态（Guard / Dodge 等）保持现有行为；全程走接口消息、不 Cast `BPC_ActionState` 具体类；不新增接口、不改 `E_ActionState`，接口数保持 150 | 作者  |
 
 ---
 
@@ -397,7 +398,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | --- | --------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
 | 13  | Attack 博弈系统   | 敌人攻击时的攻防博弈：假动作 / 变招 / 压制节奏 / 对玩家格挡与闪避的针对性应对（如骗弹反、追击闪避）；属战斗深度大项，需先完成 AI 招式扩展与巡航                                    | AI 招式扩展 + 设计            |
 | 14  | 地图探索      | 跨越（Vault，MotionWarping 已有基础）→ 攀爬（Ledge 检测 + IK）→ 摆荡（物理绳索）；需专门关卡支撑                                          | 关卡设计 + 动画/IK   |
-| 15  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正、敌人攻击决策前检查玩家 `Execute` 状态 | 无；任务包 `CLEAN-01` |
+| 15  | 代码清理      | `AN_Cancel` 空壳处理（接 `SetCancelWindow` 或删除）、`BPI_Combat.ClearAttackData` 补充、`ST_AttackData.PoiseDdamageRate` 拼写修正 | 无；任务包 `CLEAN-01` |
 
 ---
 

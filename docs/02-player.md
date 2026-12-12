@@ -239,7 +239,7 @@ Tick 每帧：
 | HitHeavy   | 重受击（受控）                  |
 | KnockDown  | 倒地（受控）。**禁止幂等**：`KnockDown → KnockDown` 在 `TryEnterState` 公共闸门返回 false（倒地期间再触发不重启蒙太奇）；可被 `Dead` 升级 |
 | Dead       | 死亡（受控，绝对终态）              |
-| Exec       | 处决（玩家作为攻击发起方的过渡态）。**仅非受控状态可进入**；优先级低于受控状态（`HitLight` 及以上可压过），实际因处决期间 `SetInvincible(true)` 不受伤；由 `BP_Player` 拦截攻击输入与通道检测。枚举值按规范追加在末尾，禁止插中间 |
+| Exec       | 处决（玩家作为攻击发起方的过渡态）。**仅非受控状态可进入**；优先级低于受控状态（`HitLight` 及以上可压过），实际因处决期间 `SetInvincible(true)` 不受伤；由 `BP_Player` 拦截攻击输入与通道检测；敌人攻击决策会跳过该状态（`BTS_UpdateAIState` 进入 Attack 前检查，见 03）。枚举值按规范追加在末尾，禁止插中间 |
 
 ##### 二，E_CounterType（反击窗口类型）
 

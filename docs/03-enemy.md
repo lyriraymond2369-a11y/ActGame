@@ -235,12 +235,17 @@ HitMemory     Float              受击记忆过期时长（默认 5s）
 ② 当前是 Attack → 直接 Return                  ← 攻击期间完全不决策
 ③ TargetActor 无效 → 仅当当前是 Chase 才回初始态
 ④ 距离 > AttackRange → 需要时转 Chase
-⑤ 距离够 + 冷却完成 + 令牌到手 → AI_SetState(Attack)
+⑤ 距离够 + 冷却完成 + 令牌到手 + 目标非处决状态 → AI_SetState(Attack)
+     目标实现 BPI_Player？
+       → GetActionStateComponent → Cast To BPI_ActionState
+       → GetActionState() == Exec → 跳过 Attack，保持 Chase
 ```
 
 **⭐ ② 是修掉「攻击中丢失目标导致状态错乱」的关键：攻击期间 BTS 闭嘴，等 `BPC_AttackTrace` 结束回流。**
 
 **⭐ ③ 的「仅当当前是 Chase」不能放宽成「任何状态 + 无目标 → Idle」—— 那会打断攻击、受击、倒地。**
+
+**⭐ ⑤ 的处决检查只挡 `Exec` 一个值（EXEC-01）：玩家处决演出期间无敌且锁输入，敌人不应对其出招；Guard / Dodge 等可应对状态不拦。目标有效性不重复判断——③ 已拦过；查询全程走接口消息，不 Cast `BPC_ActionState` 具体类；处决结束后 BTS 下一帧自然恢复攻击决策。**
 
 **⚠️ BTS 是**唯一**做普通状态决策的地方。它只调 `AI_SetState`，不写 `Blackboard.AIState`，也不执行任何行为。**
 
