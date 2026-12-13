@@ -1,6 +1,8 @@
 # ActGame
 
-动作战斗游戏 · UE5 蓝图项目
+动作战斗游戏 · UE5 蓝图 + C++ 项目
+
+> **项目状态**：本项目**已从纯蓝图转换为「蓝图 + C++」混合项目**（UE 5.8，2026.12.13 启用 C++ 模块并跑通试点链路）。后续逻辑优先用 C++ 实现，蓝图只作资产与配置层；**AI 不直接编辑任何 `.uasset`**（见规范第 10 条）。新会话开工前请先读 `docs/00-ai-onboarding.md`。
 
 README 负责项目入口、历史、规范和接口总览；功能细节按模块收录于 docs/。
 
@@ -70,6 +72,9 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.7 | 冲刺斩穿刺效果 | 新增敌人冲刺斩穿刺支持：`ANS_PierceWindow`（{动画通知}，放置于冲刺斩蒙太奇的攻击窗口期间）；`BPI_CharacterBase` 新增【接口】`GetCapsuleComponent()`（11 → 12）；`BPI_Combat` 新增【接口】`SetPierceWindow(bool)`（12 → 13）；`BPC_Combat` 实现穿刺窗口：开启时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复胶囊体对 `Enemy` 通道的 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭；接口数：`BPI_CharacterBase` 11 → 12，`BPI_Combat` 12 → 13，合计 141 → 143 | 作者  |
 | 2026.12.8 | 敌人巡航系统与移动速度控制 | Idle 巡航链路落地：新增 `BP_PatrolRoute`（`Code/Actors/PatrolRoute`，有序巡逻点 SceneComponent 数组，编辑器可配）与 `BPI_PatrolRoute` 接口（`GetPatrolPoint` / `GetPatrolPointCount`，+2）；`BPI_AI` 新增【接口】`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`（11 → 14），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板新增 `InterestPoint`（Vector）与 `PatrolIndex`（Integer）；`BPI_EnemyBase` 新增 `GetPatrolRoute`（2 → 3），`BP_EnemyBase` 增加 Instance Editable 的 `PatrolRoute` 变量供关卡逐实例指定；行为树新增 `BT_EB_Patrol` 子树与 `BTT_UpdatePatrolPoint`（按索引取点 → 写 `InterestPoint` → MoveTo + Wait 循环，感知/受击自动中断，目标丢失后从当前 `PatrolIndex` 续巡）；移动速度分层：`BPI_Motor` 新增 `SetMoveSpeed`（9 → 10），巡航与追击分速（`BP_EnemyBase` 控制 `MaxWalkSpeed`），`BTS_UpdateAIState` 以 `InterpSpeed` 平滑转向；接口数 143 → 150（BPI_PatrolRoute +2、BPI_AI +3、BPI_EnemyBase +1、BPI_Motor +1） | 作者  |
 | 2026.12.12 | 敌人攻击决策检查玩家 Exec | `BTS_UpdateAIState` 进入 Attack 前新增前置检查（EXEC-01）：目标实现 `BPI_Player` →【接口】`GetActionStateComponent` → Cast To `BPI_ActionState` →【接口】`GetActionState() == E_ActionState.Exec` 时跳过 Attack、保持 Chase，处决结束自动恢复；`TargetActor` 有效性复用 Chase 入口③的既有判断、不重复添加；只挡 `Exec`，其他状态（Guard / Dodge 等）保持现有行为；全程走接口消息、不 Cast `BPC_ActionState` 具体类；不新增接口、不改 `E_ActionState`，接口数保持 150；PIE 验收三条（玩家正常攻击时敌人照打 / 玩家 `Exec` 期间不出招 / 处决结束恢复正常决策）通过 | 作者  |
+| 2026.12.13 | 敌人破防重击 Crush | 新增第 4 招 `Crush`（破防重击，AI 招式扩展第一招）：`Montage_E_G_Crush`（`ANS_AttackWarning` 前摇预警 + `ANS_Enemy_AttackWindow` 单段判定）；`E_AttackType` 末尾追加 `Crush`（现 4 值：`Common` / `Sweep` / `Lunge` / `Crush`）；`DT_EnemyAttacks` 新增 `Crush` 行（`DamageRate`≈0.85、`PoiseDdamageRate` 2.0~2.5、`HitStop`≈0.09、原地无位移）；选招采用「自定义 BTD 只读查询」：新建 `Enemy/AI/Decorator/BTD_TargetGuarding`（父类 `BTDecorator_BlueprintBase`，`PerformConditionCheckAI`：读黑板 `TargetActor` →【接口】`GetActionStateComponent` → Cast To `BPI_ActionState` →【接口】`GetActionState() == Guard`；Observer Aborts=None，只读不写、不加黑板键）；`BT_EnemyBase` Selector 在 Sweep 分支之前插入 Crush 分支（`BTD_TargetGuarding` + 距离 ≤200 + Cooldown 6s → `BTT_EnemyAttack(RowName="Crush")`）；玩家格挡中且距离 ≤200 时优先出破防招，高削轫打穿格挡走 `BreakPoise` → `HandleGuardBreak`（约 1.1s 惩罚），完美格挡仍免伤 + 清 CD + 反击窗口；`BTS_UpdateAIState` 零改动（初稿「BTS 写黑板布尔」方案经拍板否决）、黑板零新增、无新接口，接口数保持 150 | 作者  |
+| 2026.12.13 | C++ 模块启用（混合试点） | 工程由纯蓝图转为「蓝图 + C++ 混合」：新增 `Source/` 模块骨架（`ActProject.Target.cs` / `ActProjectEditor.Target.cs` / `ActProject.Build.cs` / 模块 `ActProject.h` / `ActProject.cpp`，UE 5.8），`.uproject` 增加 `Modules` 段（`ActProject` / `Runtime` / `Default`，按规范由用户手动改）；首个 C++ 试点类 `UBTDecorator_DistanceThreshold`（`Source/ActProject/AI/`，继承 `UBTDecorator_BlackboardBase`，选黑板浮点距离键判断 `<= Threshold`，`CalculateRawConditionValue` 只读黑板、零蓝图接口依赖）；命令行 UBT 编译通过（`Result: Succeeded`），待编辑器 BT 挂载验证；规范新增第 10 条「AI 执行边界：不直接编辑蓝图资产」——AI 不通过 unreal-mcp 或任何自动化方式编辑 `.uasset`，蓝图 / 数据表 / 枚举 / 蒙太奇 / 结构体 / 动画通知一律由人手动建，任务包蓝图步骤写成编辑器人工指引，回报不得声称「已连线 / 已修改蓝图」；`docs/tasks/README.md` 通用规范同步第 6 条同口径约束；C++ include 约定：模块内头文件一律「双引号 + 相对自身目录最短路径」（UBT include 根为 `Source/`，带子目录前缀会解析失败 C1083）；接口数不变，保持 150 | 作者  |
+| 2026.12.13 | C++ 试点跑通 · 项目转混合 | 试点链路验收通过：`UBTDecorator_DistanceThreshold` 在编辑器 BT 中成功挂载并进入 PIE 验证（C++ 类视图可见、分支 Add Decorator 出现「Distance <= Threshold」、行为与内建距离装饰器一致）；同日产出过渡方案 `UBTD_TargetGuarding`（反射桥接版，`FindFunction` + `ProcessEvent` 调蓝图接口消息，等价蓝图层「ActionState == Guard」判定）；据此**项目正式转为「蓝图 + C++」混合开发**：后续逻辑优先 C++（Decorator / Task / Service / 组件），蓝图只作资产与配置层，AI 不直接编辑 `.uasset`（规范第 10 条）；`docs/00-ai-onboarding.md` 已同步项目状态与 C++ 约定（模块路径、编译命令、include 铁律、反射桥接脆弱点、接口计数基线 150）；接口数不变，保持 150 | 作者  |
 
 ---
 
@@ -334,6 +339,24 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
    → 参见本节 6）状态表达：一个状态只用一个变量表达
 ```
 
+### 10）AI 执行边界：不直接编辑蓝图资产
+
+```
+① AI（DeepSeek / Composer / Claude）一律不通过 unreal-mcp 或任何自动化方式直接编辑 .uasset：
+   蓝图 / 数据表 / 枚举 / 蒙太奇 / 结构体 / 动画通知 等二进制资产的创建与修改，
+   一律由人在 UE 编辑器手动完成（unreal-mcp 写蓝图不稳定，接线 / 引脚 / 默认值不可 review）
+
+② AI 的产出边界：
+   - 可写：Markdown 文档 / 设计稿 / 执行任务包 / C++ 源码（项目若启用 C++）
+   - 不可写：任何 .uasset / .umap / .ini / 工程配置
+
+③ 任务包里的蓝图步骤必须写成「人在编辑器里的操作指引」（节点级 / 面板级描述），
+   由用户手动执行；AI 不声称「已连线」，只承诺「已给出可执行的连线步骤」
+
+④ 回报口径：蓝图侧改动回报一律写「待人工执行」或「用户已手动完成」，
+   不得声称「AI 已修改蓝图」。接口计数仍以蓝图编辑器面板为准。
+```
+
 ---
 
 ## 0，接口总览
@@ -368,7 +391,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 ## 计划
 
-> 本模块记录已确认、尚未实施的工作项（截至 2026.12.7）。完成一项后移入「历史」；优先级自上而下。
+> 本模块记录已确认、尚未实施的工作项（截至 2026.12.13）。完成一项后移入「历史」；优先级自上而下。
 
 ### 一、近期（零件就绪，优先做）
 
@@ -382,9 +405,9 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 ### 二、中期（内容扩展）
 
-| #   | 事项            | 说明                                                                                                       | 依赖               |
-| --- | ------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
-| 6   | AI 招式扩展       | 现有三招（`Sweep` / `Common1` / `Common2`）之外扩展蓄力重击、突进连段等；选招加条件（如玩家格挡时选破防招） | 每招一套攻击 Montage；任务包 `DESIGN-ATK-EXPAND` |
+| #   | 事项                | 说明                                                                                                       | 依赖               |
+| --- | ----------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
+| 6   | ▲ AI 招式扩展（Crush 已接入） | 已落地第 4 招 `Crush` 破防重击（2026.12.13：玩家格挡中选破防招，BTD_TargetGuarding + BT 分支，详见历史与 `docs/16-atk-expand-design.md`）；剩余 `Slam` 环身震地（360° 绕背惩罚，设计已出，`docs/16`）与突进连段（`Lunge` 枚举值已有无数据行） | 每招一套攻击 Montage；`DESIGN-ATK-EXPAND`（设计已完成）/ `ATK-01`（Crush） |
 | 7   | ✅ Idle 巡航系统（已接入） | `BP_PatrolRoute` + `BPI_PatrolRoute`（点/数量）；`BPI_AI` 三个巡航接口（`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板 `InterestPoint` / `PatrolIndex`；`BP_EnemyBase.PatrolRoute`（逐实例指定）+ `BPI_EnemyBase.GetPatrolRoute`；`BT_EB_Patrol` + `BTT_UpdatePatrolPoint`（MoveTo + Wait 循环，感知/受击中断，丢失目标续巡）；移动速度分层 `BPI_Motor.SetMoveSpeed`（巡航/追击分速，`BTS_UpdateAIState` InterpSpeed 转向）；接口数 143 → 150（2026.12.8 完成） | 无；任务包 `CRUISE-01~05` |
 | 8   | 玩家背刺          | 玩家从敌人背后攻击触发背刺：背后判定（角度/距离）+ 处决式演出 + 高额伤害；依赖受击感知（已接入）与处决/投技体系 | 背刺 Montage / 判定逻辑；任务包 `DESIGN-BACKSTAB` |
 | 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点 | Niagara 资产；任务包 `FX-01` |

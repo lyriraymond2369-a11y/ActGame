@@ -249,6 +249,30 @@ HitMemory     Float              受击记忆过期时长（默认 5s）
 
 **⚠️ BTS 是**唯一**做普通状态决策的地方。它只调 `AI_SetState`，不写 `Blackboard.AIState`，也不执行任何行为。**
 
+#### 攻击选招（BT Selector）
+
+**选招在 BT 分支 + `BTT_EnemyAttack`（按 `DT_EnemyAttacks` 行名播放），BTS 只发 `AI_SetState(Attack)`，不参与选招。**
+
+**分支顺序（`BT_EnemyBase` Selector，自上而下）：**
+
+```
+① Crush 分支（Sweep 之前）—— 破防重击，专打「龟壳格挡」
+   ├─ BTD_TargetGuarding（自定义 BTD，只读）：玩家 ActionState == Guard？
+   │     读黑板 TargetActor → 实现 BPI_Player →【接口】GetActionStateComponent
+   │     → Cast To BPI_ActionState →【接口】GetActionState() == Guard
+   │     不写黑板、不改 AI 状态；Observer Aborts = None（纯条件，不打断分支）
+   ├─ 距离 ≤200
+   ├─ Cooldown 6s（BT 内建装饰器，不在组件里做计时）
+   └─ → BTT_EnemyAttack(RowName="Crush")
+② Sweep / Common 族分支（原有顺序不变）
+```
+
+**自定义 BTD 目录**：`Enemy/AI/Decorator/`。权限依据：黑板读写权限表允许 BTD 读黑板（`TargetActor`），BTD 行原本就是「只读 ✅ / 写 ❌」，本表不变。后续 Slam 的「侧后方」条件同理做成 `BTD_TargetOffAngle`，不占用 BTS。
+
+**`DT_EnemyAttacks` 的 Crush 行要点**：`DamageRate`≈0.85（伤害不高）、**`PoiseDdamageRate` 2.0~2.5（高削轫，专打穿格挡）**、`HitStop`≈0.09、原地无位移。
+
+**破防链零新代码**：高削轫 → 格挡扣轫 → `BreakPoise` → `HandleGuardBreak`（约 1.1s 惩罚）；完美格挡 Crush 仍免伤 + 清 CD + 反击窗口。冷却期内回落 Sweep / Common，原有选招行为不变；`BPC_AttackTrace` 执行层零改动（通知开窗、还令牌、回流全部复用）。
+
 #### 攻击时序
 
 ```

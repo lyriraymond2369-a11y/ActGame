@@ -127,6 +127,25 @@
    → 不是 bug，是缺口。做死亡流程时统一设计：
      玩家：死亡表现 → UI → 重开
      敌人：死亡表现 → 令牌归还（三层兜底里的死亡路径确认）→ 尸体/销毁
+
+⑭ ATK-01 Crush 已落地（2026.12.13）
+   新增：BTD_TargetGuarding（Enemy/AI/Decorator/，BTDecorator_BlueprintBase，
+     PerformConditionCheckAI 只读查询玩家 Guard 状态）、
+     E_AttackType 末尾追加 Crush（现 4 值）、
+     DT_EnemyAttacks 新增 Crush 行（PoiseDdamageRate 2.0~2.5）、
+     BT_EnemyBase Selector 在 Sweep 之前插入 Crush 分支
+     （BTD_TargetGuarding + 距离≤200 + Cooldown 6s → RowName="Crush"）
+   BTS_UpdateAIState 零改动、黑板零新增、无新接口 → 接口数不变 150
+
+⑮ C++ 模块已启用，项目转为「蓝图 + C++」混合（2026.12.13）
+   引擎 UE 5.8；新增 `Source/ActProject` 模块（Target ×2 / Build.cs / 模块 h+cpp），
+     `.uproject` 增 `Modules` 段（按规范由用户手动改）
+   试点类 `UBTDecorator_DistanceThreshold`（`Source/ActProject/AI/`，零蓝图接口依赖）
+     已在 BT 挂载 + PIE 验证通过（C++ 类可见、Add Decorator 出现、行为等价）
+   过渡方案 `UBTD_TargetGuarding`（反射桥接：FindFunction + ProcessEvent 调蓝图接口消息）
+     已产出；`Guard` 枚举整数值需在编辑器核对；接口改名会静默失效
+   AI 不直接编辑 `.uasset`（规范第 10 条）；include 铁律：双引号 + 相对自身目录最短路径（防 C1083）
+   接口数不变 150；`docs/00-ai-onboarding.md` 已同步项目状态与 C++ 约定
 ```
 
 ---

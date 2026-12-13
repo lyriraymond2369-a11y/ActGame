@@ -15,12 +15,14 @@
 | `CRUISE-05` | CRUISE-05-bt-patrol-subtree.md | Composer | CRUISE-01~04 全部完成 | **已完成** |
 | `FX-01` | FX-01-remaining-effects.md | DeepSeek | 无（需 Niagara 资产） | 待执行 |
 | `CLEAN-01` | CLEAN-01-code-cleanup.md | DeepSeek | 无 | **已关闭（拆分）** |
-| `EXEC-01` | EXEC-01-enemy-execute-check.md | DeepSeek | 需编辑器在线 | 待执行 |
+| `EXEC-01` | EXEC-01-enemy-execute-check.md | DeepSeek | 需编辑器在线 | **已完成** |
 | `RENAME-01` | RENAME-01-poisedamage.md | 用户手动 + DeepSeek 同步文档 | 需先备份 | 待执行 |
 | `SYNC-CRUISE` | SYNC-CRUISE.md | DeepSeek | README 已由 Claude 改完 | 待执行 |
+| `ATK-01` | ATK-01-crush-implement.md | DeepSeek | 需编辑器在线 | **已完成** |
+| `SYNC-ATK-01` | SYNC-ATK-01.md | DeepSeek | README 历史行已由 Claude 补 | **已完成** |
 | `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | 待执行 |
 | `DESIGN-WEAPON` | DESIGN-WEAPON.md | Composer | 无 | 待执行 |
-| `DESIGN-ATK-EXPAND` | DESIGN-ATK-EXPAND.md | Composer | 无 | 待执行 |
+| `DESIGN-ATK-EXPAND` | DESIGN-ATK-EXPAND.md | Composer | 无 | **已完成（设计；Crush 已落地，Slam 待立项）** |
 
 ## 通用执行规范（每个 AI 都必须遵守）
 
@@ -29,7 +31,10 @@
 3. 蓝图接口 / 函数一律按包内给出的**精确名称**创建，不得自行改名。
 4. 无法确认的资产内容（引脚名、参数名、枚举值）标记「需在编辑器核对」，不要猜。
 5. 接口数量必须与包内「接口计数」一致；若发现现状不一致，停止执行并回报差异。
-6. 完成后按格式回报：
+6. AI 不通过 unreal-mcp 或任何自动化方式直接编辑 .uasset（蓝图 / 数据表 / 枚举 / 蒙太奇 / 结构体 / 动画通知等）。
+   涉及蓝图的步骤在任务包里写成「人在编辑器里的操作指引」，由用户手动执行；
+   AI 只负责文档、设计、C++（若项目启用）与回报审核，不声称「已连线 / 已修改蓝图」。
+7. 完成后按格式回报：
 
 ```text
 完成：<关键词>

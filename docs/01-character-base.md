@@ -261,6 +261,9 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | Common | 普通攻击 |
 | Sweep  | 横扫（近距离慢招，原地） |
 | Lunge  | 突进（远距离） |
+| Crush  | 破防重击（近距离慢招，高削轫打穿格挡；敌人对格挡中的玩家选招，2026.12.13 接入） |
+
+> 共 4 值（`Common` / `Sweep` / `Lunge` / `Crush`），新值一律追加末尾，禁止插中间。
 
 ##### 二，E_HitOutCome（受击类型）
 
