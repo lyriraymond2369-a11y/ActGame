@@ -1,0 +1,14 @@
+---
+description: ActProject 全局规则（极简，勿频繁改动）
+alwaysApply: true
+---
+
+# ActProject 规则
+
+- 开工前先读 `docs/00-ai-onboarding.md`（项目入口：代码风格、API 清单、任务包）。
+- 用简体中文回答。
+- 遵循 README 与 `docs/` 的规范（分层职责、跨组件只走接口）。
+- 只改用户指定的资产；不动 `.uasset` / 配置，除非明确要求。
+- 无法确认的引脚/参数/枚举名，标「需在编辑器核对」，不要猜。
+- 不执行 git commit / push（由用户手动提交）。
+- 本文件保持极简，避免频繁改动。

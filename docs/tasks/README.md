@@ -19,6 +19,7 @@
 | `RENAME-01` | RENAME-01-poisedamage.md | 用户手动 + DeepSeek 同步文档 | 需先备份 | 待执行 |
 | `SYNC-CRUISE` | SYNC-CRUISE.md | DeepSeek | README 已由 Claude 改完 | 待执行 |
 | `ATK-01` | ATK-01-crush-implement.md | DeepSeek | 需编辑器在线 | **已完成** |
+| `ATK-02` | ATK-02-slam-implement.md | DeepSeek | ATK-01 已完成；需编辑器在线 | 待执行 |
 | `SYNC-ATK-01` | SYNC-ATK-01.md | DeepSeek | README 历史行已由 Claude 补 | **已完成** |
 | `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | 待执行 |
 | `DESIGN-WEAPON` | DESIGN-WEAPON.md | Composer | 无 | 待执行 |

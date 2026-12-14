@@ -1,15 +1,18 @@
 {
-	"Modules": [
-	{
-		"Name": "ActProject",
-		"Type": "Runtime",
-		"LoadingPhase": "Default"
-	}
-],
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
 	"Category": "",
 	"Description": "",
+	"Modules": [
+		{
+			"Name": "ActProject",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"AIModule"
+			]
+		}
+	],
 	"Plugins": [
 		{
 			"Name": "ModelingToolsEditorMode",

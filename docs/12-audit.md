@@ -137,6 +137,10 @@
      （BTD_TargetGuarding + 距离≤200 + Cooldown 6s → RowName="Crush"）
    BTS_UpdateAIState 零改动、黑板零新增、无新接口 → 接口数不变 150
 
+⑯ DESIGN-ATK-EXPAND 复核（2026.12.13，未实施）
+   ATK-02 示例需从 AIController 获取受控 Pawn；全向命中须核对预警边界与窗口去重。
+   见 docs/16-atk-expand-design.md 第 0 节；Slam 待立项，接口不变。
+
 ⑮ C++ 模块已启用，项目转为「蓝图 + C++」混合（2026.12.13）
    引擎 UE 5.8；新增 `Source/ActProject` 模块（Target ×2 / Build.cs / 模块 h+cpp），
      `.uproject` 增 `Modules` 段（按规范由用户手动改）

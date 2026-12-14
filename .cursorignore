@@ -1,0 +1,57 @@
+﻿# ============================================================
+# .cursorignore
+# 作用：让 Cursor AI（上下文 / 索引 / Grep / Glob / @ 引用）
+#       整体跳过这些文件和目录，减少 token 消耗与搜索噪声。
+# 注意：只影响 Cursor 的 AI 功能，不影响 git，也不影响
+#       Shell / python 直接读文件（需要时可手动核对资产）。
+# ============================================================
+
+# ---------- UE 编译/生成产物 ----------
+Binaries/
+Build/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+*.sln
+*.suo
+*.VC.db
+*.opensdf
+*.sdf
+
+# ---------- 蓝图 / 关卡等二进制资产 ----------
+*.uasset
+*.umap
+*.ubulk
+*.uexp
+
+# ---------- 配置 ----------
+Config/
+*.ini
+*.uproject
+
+# ---------- 第三方美术 / 动画 / VFX 资源 ----------
+Content/ParagonMinions/
+Content/SoulCave/
+Content/ThirdParty/
+Content/FreeSword_Animation/
+Content/SampleAnimationPack/
+Content/Fab/
+Content/RamsterZ_FreeAnims_Volume1/
+Content/Code/Textures/
+
+# ---------- 外部 actors / 关卡分块 ----------
+Content/__ExternalActors__/
+Content/__ExternalObjects__/
+
+# ---------- 引擎 / 个人临时 ----------
+Content/Developers/
+Content/Collections/
+_git_backup/
+.workbuddy/
+.obsidian/
+
+# ---------- 本地工具配置 ----------
+.cursor/skills/
+
+# 保留：*.md 文档、README、docs/、docs/tasks/ 等文本内容
