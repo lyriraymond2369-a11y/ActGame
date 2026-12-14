@@ -1,5 +1,18 @@
 # TASK ATK-02：Slam（环身震地）实施
 
+> **✅ 已完成（2026.12.14）** —— 本包为实施记录，**任务包内的示例代码与实际入库代码不一致，以 `Source/` 为准**：
+> - 装饰器实际类名 `UBTDecorator_TargetOffAngle`（非 `UBTD_TargetOffAngle`），文件 `Source/ActProject/AI/BTD_TargetOffAngle.h`
+> - 基类实际为 `UBTDecorator_BlackboardBase` + `GetSelectedBlackboardKey()`（非 `UBTDecorator` + 手写 `TargetActorKey`）
+> - 自身获取实际为 `GetAIOwner()` → `GetPawn()`（非 `OwnerComp.GetOwner()`），已按 `docs/16` 第 0 节纠偏要求实现
+> - 判定实际用角度 `> AngleThreshold`（默认 60°），非点积 `dot < OffAngleThreshold`
+> - 蒙太奇实际名 `Montage_E_G_Slam`（`Content/Enemy/Animation/Montage/Slam/`），非 `Montage_Enemy_Slam`
+> - **包外新增**：转向重构 —— `BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向，新增 C++ `UBTT_FocusOnTarget`
+>   （`Source/ActProject/AI/BTT_FocusOnTarget.h`）；正面对敌分支前置该任务，**Slam 分支不放**。
+>   原因：原 BTS 每帧转向会在进攻击前强制面向目标，使侧后判定永远为 false、Slam 永不触发。
+> - 接口数：150 → 150（无变化）
+>
+> 落地细节见 `docs/03`「攻击选招」「转向重构」、`docs/16` 第 0 / 2.4 / 7 节、`docs/12` ⑰。
+
 - 执行者：DeepSeek（按本文逐条连线）+ Claude 复核
 - 前置：ATK-01（Crush）已完成并推送；**需 UE 编辑器运行 + unreal-mcp 在线**
 - 接口计数：不变（150）——本任务不新增任何接口、不改分发器

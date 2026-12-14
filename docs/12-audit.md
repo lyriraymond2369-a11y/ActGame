@@ -140,6 +140,7 @@
 ⑯ DESIGN-ATK-EXPAND 复核（2026.12.13，未实施）
    ATK-02 示例需从 AIController 获取受控 Pawn；全向命中须核对预警边界与窗口去重。
    见 docs/16-atk-expand-design.md 第 0 节；Slam 待立项，接口不变。
+   → 2026.12.14 已落地，见 ⑰；本条「未实施 / 待立项」表述已过期。
 
 ⑮ C++ 模块已启用，项目转为「蓝图 + C++」混合（2026.12.13）
    引擎 UE 5.8；新增 `Source/ActProject` 模块（Target ×2 / Build.cs / 模块 h+cpp），
@@ -150,6 +151,30 @@
      已产出；`Guard` 枚举整数值需在编辑器核对；接口改名会静默失效
    AI 不直接编辑 `.uasset`（规范第 10 条）；include 铁律：双引号 + 相对自身目录最短路径（防 C1083）
    接口数不变 150；`docs/00-ai-onboarding.md` 已同步项目状态与 C++ 约定
+
+⑰ ATK-02 Slam 已落地 + 转向重构（2026.12.14）
+   新增第 5 招 Slam（环身震地，360° 绕背惩罚）：
+     `Montage_E_G_Slam`（`Content/Enemy/Animation/Montage/Slam/`）、
+     `E_AttackType` 末尾追加 `Slam`（现 5 值，序列需在编辑器核对）、
+     `DT_EnemyAttacks` 新增 Slam 行（数值以编辑器为准）、
+     `BT_EnemyBase` 攻击 Selector 顺序 `Crush → Slam → Sweep → Common`、
+     `BPC_AttackTrace` 增加 Slam 全向判定（开窗偏移=0、覆盖半径，构造需在编辑器核对）
+   新增 C++（`Source/ActProject/AI/`，均只读不写、无黑板键）：
+     `UBTDecorator_TargetOffAngle`（`BTD_TargetOffAngle.h`，继承 `UBTDecorator_BlackboardBase`，
+       经 `GetAIOwner()` → `GetPawn()` 取自身，水平夹角 > `AngleThreshold` 默认 60° 判侧后；
+       自身 / 目标 / 黑板 / 键名无效或向量退化 → false，无反射）
+     `UBTT_FocusOnTarget`（`BTT_FocusOnTarget.h`，继承 `UBTTask_BlackboardBase`，
+       逐帧 `RInterpConstantTo` 对准黑板目标；`RotationSpeedDegPerSec` 360 / `YawTolerance` 5° /
+       `MaxDuration` 2s，超时也成功；同步 `SetControlRotation`）
+   转向重构：`BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向（原逻辑会在进攻击前强制面向目标，
+     使 `TargetOffAngle` 永远判不出侧后、Slam 永不触发）；改由正面对敌分支前置
+     `UBTT_FocusOnTarget` 显式对准，**Slam 分支不放**（保留侧后判定窗口）
+   ⚠ 待实测：追击（Chase）途中敌人不再自动转向目标；受击后「由 Chase 朝向自然面向玩家」
+     （见 ⑬ 相关表述与 docs/03 受击来源节）是否仍成立，需在编辑器确认
+   ⚠ 文档偏差：`docs/tasks/ATK-02-slam-implement.md` 第 D 节示例代码（`UBTD_TargetOffAngle` /
+     `UBTDecorator` / `GetOwner()` / `TargetActorKey`）与实际入库代码不一致，以 Source 为准；
+     蒙太奇实际名 `Montage_E_G_Slam`，非任务包写的 `Montage_Enemy_Slam`
+   无新增接口 → 接口数不变 150
 ```
 
 ---

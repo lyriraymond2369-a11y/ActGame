@@ -224,6 +224,8 @@ HitMemory     Float              受击记忆过期时长（默认 5s）
 
 **受击来源接入：`BPC_Combat` 命中后经 `BPI_EnemyBase.GetAIComponent` → `BPI_AI.AI_HandleHit(玩家)` 通知。仅玩家攻击敌人触发，敌人攻击玩家不触发。受击后敌人由 Chase 朝向自然面向玩家，不单独做转身逻辑。**
 
+> ⚠️ 2026.12.14 转向重构后需复核：原先「受击后由 Chase 朝向自然面向玩家」依赖 `BTS_UpdateAIState` 的每帧 `InterpSpeed` 转向，该逻辑已移除（改为攻击分支前置 `UBTT_FocusOnTarget`）。**受击后是否仍会自动面向玩家，需在编辑器实测确认**；若不再转向，属预期外回归，应补回追击段转向而非恢复 BTS 每帧转向（否则 Slam 侧后判定会再次失效）。
+
 **玩家侧发声：`BP_Player` 处于 `Locomotion` 且速度达标时 `Report Noise Event`（Loudness 0.5 / MaxRange 1200 / Tag "Footstep"），奔跑脚步即可引怪。**
 
 #### `BTS_UpdateAIState` 决策流程
@@ -253,25 +255,70 @@ HitMemory     Float              受击记忆过期时长（默认 5s）
 
 **选招在 BT 分支 + `BTT_EnemyAttack`（按 `DT_EnemyAttacks` 行名播放），BTS 只发 `AI_SetState(Attack)`，不参与选招。**
 
-**分支顺序（`BT_EnemyBase` Selector，自上而下）：**
+**分支顺序（`BT_EnemyBase` Selector，自上而下，2026.12.14 起）：**
 
 ```
-① Crush 分支（Sweep 之前）—— 破防重击，专打「龟壳格挡」
+① Crush 分支 —— 破防重击，专打「龟壳格挡」
    ├─ BTD_TargetGuarding（自定义 BTD，只读）：玩家 ActionState == Guard？
    │     读黑板 TargetActor → 实现 BPI_Player →【接口】GetActionStateComponent
    │     → Cast To BPI_ActionState →【接口】GetActionState() == Guard
    │     不写黑板、不改 AI 状态；Observer Aborts = None（纯条件，不打断分支）
    ├─ 距离 ≤200
    ├─ Cooldown 6s（BT 内建装饰器，不在组件里做计时）
+   ├─ BTT_FocusOnTarget（前置显式对准，见「转向重构」）
    └─ → BTT_EnemyAttack(RowName="Crush")
-② Sweep / Common 族分支（原有顺序不变）
+② Slam 分支 —— 环身震地，专打「贴背站桩」（2026.12.14 新增）
+   ├─ BTD_TargetOffAngle（C++ 装饰器 UBTDecorator_TargetOffAngle，只读）：
+   │     读黑板 TargetActor → GetAIOwner() → GetPawn() 取自身
+   │     → 自身 Forward 与指向目标方向各取水平分量归一化 → 夹角 > AngleThreshold（默认 60°）
+   │     自身 / 目标 / 黑板 / 键名任一无效，或目标即自身、指向向量退化 → 返回 false
+   │     只读不写、无黑板键、无反射
+   ├─ 距离 ≤250（环身判定半径）
+   ├─ Cooldown 8s（BT 内建装饰器）
+   ├─ ⚠ 不放 BTT_FocusOnTarget —— 保留「玩家已绕到侧后方」的判定窗口
+   └─ → BTT_EnemyAttack(RowName="Slam")
+③ Sweep / Common 族分支（原有顺序不变）
 ```
 
-**自定义 BTD 目录**：`Enemy/AI/Decorator/`。权限依据：黑板读写权限表允许 BTD 读黑板（`TargetActor`），BTD 行原本就是「只读 ✅ / 写 ❌」，本表不变。后续 Slam 的「侧后方」条件同理做成 `BTD_TargetOffAngle`，不占用 BTS。
+**自定义 BTD 目录**：`Enemy/AI/Decorator/`（蓝图版 `BTD_TargetGuarding`）。`BTD_TargetOffAngle` 为 C++ 类，位于 `Source/ActProject/AI/BTD_TargetOffAngle.h`。权限依据：黑板读写权限表允许 BTD 读黑板（`TargetActor`），BTD 行原本就是「只读 ✅ / 写 ❌」，本表不变。**两招的选招条件都不占用 BTS。**
 
 **`DT_EnemyAttacks` 的 Crush 行要点**：`DamageRate`≈0.85（伤害不高）、**`PoiseDdamageRate` 2.0~2.5（高削轫，专打穿格挡）**、`HitStop`≈0.09、原地无位移。
 
-**破防链零新代码**：高削轫 → 格挡扣轫 → `BreakPoise` → `HandleGuardBreak`（约 1.1s 惩罚）；完美格挡 Crush 仍免伤 + 清 CD + 反击窗口。冷却期内回落 Sweep / Common，原有选招行为不变；`BPC_AttackTrace` 执行层零改动（通知开窗、还令牌、回流全部复用）。
+**`DT_EnemyAttacks` 的 Slam 行要点**：数值以编辑器为准；设计上 `DamageRate` 0.8~1.0、`PoiseDdamageRate` 1.0~1.3（不主打破韧）、`HitStop` 0.07~0.09、`LaunchEnemy` 全向外推。
+
+**Slam 的全向判定（`BPC_AttackTrace`）**：命中中心 = 敌人自身位置（开窗偏移=0），判定体全向覆盖 ≥250 半径；只在 Slam 行生效，不影响 Crush / Sweep / Common；同一次攻击多个重叠命中只结算一次（复用既有防重）。**构造需在编辑器核对。**
+
+**破防链零新代码**：高削轫 → 格挡扣轫 → `BreakPoise` → `HandleGuardBreak`（约 1.1s 惩罚）；完美格挡 Crush 仍免伤 + 清 CD + 反击窗口。冷却期内回落 Sweep / Common，原有选招行为不变；`BPC_AttackTrace` 执行层除 Slam 全向判定外零改动（通知开窗、还令牌、回流全部复用）。
+
+#### 转向重构（2026.12.14）
+
+**背景**：`BTS_UpdateAIState` 原本每帧用 `InterpSpeed` 平滑转向。该逻辑会在进攻击前强制把敌人面向目标，导致 `BTD_TargetOffAngle` **永远判不出侧后方、`Slam` 永不触发**。
+
+**改法**：转向从 BTS 移除，改为攻击分支里可显式摆放的一步。
+
+| 项 | 位置 | 说明 |
+| --- | --- | --- |
+| 移除 | `BTS_UpdateAIState` | 每帧 `InterpSpeed` 转向（原 2026.12.8 巡航链路引入） |
+| 新增 | `UBTT_FocusOnTarget`（C++，`Source/ActProject/AI/BTT_FocusOnTarget.h`） | 逐帧 `RInterpConstantTo` 把自身旋转对准黑板目标 |
+
+**`UBTT_FocusOnTarget` 行为**：
+
+```
+ExecuteTask  取 GetAIOwner() → GetPawn() 自身；读黑板目标键（编辑器选定，通常 TargetActor）
+             自身 / 目标 / 黑板 / 键名无效，或目标即自身 → Failed
+             已对准（DeltaYaw ≤ YawTolerance）→ 直接 Succeeded；否则 InProgress
+TickTask     逐帧按 RotationSpeedDegPerSec 旋转（≤0 则单帧吸附）；
+             进入 YawTolerance 或 ElapsedTime ≥ MaxDuration → Succeeded（超时也成功，避免卡死）
+             中途自身 / 目标失效 → Failed
+             同步 SetControlRotation，保持控制器朝向一致
+AbortTask    → Aborted
+```
+
+**可调参数（BT 节点面板）**：`RotationSpeedDegPerSec`（默认 360）、`YawTolerance`（默认 5°）、`MaxDuration`（默认 2s）。**只读黑板，不写黑板、不写 AI 状态。**
+
+**摆放规则**：需要正面对敌的招式（Crush / Sweep / Common）在攻击前先跑本任务；**360° 的 Slam 不放**，否则侧后判定窗口被自己转掉。
+
+> ⚠️ 副作用：移除 BTS 每帧转向后，**追击（Chase）过程中敌人不再自动转向目标**——原先「受击后由 Chase 朝向自然面向玩家」依赖的正是这段逻辑。追击转身是否需要另行补偿，需在编辑器实测确认。
 
 #### 攻击时序
 
@@ -331,7 +378,9 @@ BT_EB_Patrol
 
 **中断规则：** 感知到目标或受击即中断巡航；目标丢失回到 Idle 后，从当前 `PatrolIndex` 续巡（不重置回第一个点）。
 
-**速度分层：** `BPI_Motor.SetMoveSpeed` 设 `MaxWalkSpeed`；`BP_EnemyBase` 控制巡航与追击两档速度；`BTS_UpdateAIState` 用 `InterpSpeed` 平滑转向，避免刷速度时朝向突变。
+**速度分层：** `BPI_Motor.SetMoveSpeed` 设 `MaxWalkSpeed`；`BP_EnemyBase` 控制巡航与追击两档速度。
+
+> ⚠️ 2026.12.14 转向重构后，本节原记的「`BTS_UpdateAIState` 用 `InterpSpeed` 平滑转向，避免刷速度时朝向突变」**已不成立** —— 该每帧转向已从 BTS 移除，改为攻击分支前置 `UBTT_FocusOnTarget` 显式对准（见上文「转向重构」）。速度分层本身不变；巡航 / 追击途中是否仍需转向补偿，需在编辑器实测确认。
 
 ---
 

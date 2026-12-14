@@ -2,10 +2,24 @@
 
 > 任务包：`docs/tasks/DESIGN-ATK-EXPAND.md`。本文只做设计，**不改蓝图资产、不改接口、不改分发器**。
 > **审核结论（2026.12.13）**：`ATK-01` 已完成，`ATK-02` 待立项。下文三招是设计起点，不是当前资产清单。第 6 节为原始决策记录，第 7、8 节为原分工；后续以本节审核意见及 README 规范第 10 条为准。未执行 PIE。
+>
+> **实施结论（2026.12.14，ATK-02 已落地）：** 第 5 招 `Slam` 已完成，`BTD_TargetOffAngle` 与 `BTT_FocusOnTarget` 均以 **C++** 实现并入库（`Source/ActProject/AI/`），`BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向（转向重构）。**与本文原设计的偏差见第 0 节「实施结果」**——实际类名、判定参数、蒙太奇名与本文初稿不同，以实际落地与 README 历史行为准。无新增接口，接口数保持 150。
 
 ## 0，Slam 立项审核
 
 **待拍板（建议，不代表已批准）**
+
+> **实施结果（2026.12.14）：本节建议已全部落地，以下为实际采用口径。** ① 触发角度保留「水平夹角严格大于 60°」，在选招瞬间采样；② 沿用 Crush 优先，分支顺序 `Crush → Slam → Sweep → Common`；③ 采用原 3A 单窗口方案（`BPC_AttackTrace` 加 Slam 全向判定），不走 3B 双段兜底。
+
+| 项 | 本文初稿 | 实际落地（2026.12.14） |
+| --- | --- | --- |
+| 侧后判定 | 蓝图 `BTD_TargetOffAngle`，点积 `dot < 0.5` | **C++ `UBTDecorator_TargetOffAngle`**，角度 `> AngleThreshold`（默认 60°，等价 dot<0.5） |
+| 自身获取 | `OwnerComp.GetOwner()` 当 Character | **`GetAIOwner()` → `GetPawn()`**（已按本节纠偏要求改） |
+| 基类 | `UBTDecorator` + 手写 `TargetActorKey` | **`UBTDecorator_BlackboardBase`** + `GetSelectedBlackboardKey()`（与试点类同构） |
+| 蒙太奇 | `Montage_Enemy_Slam` | **`Montage_E_G_Slam`**（`Content/Enemy/Animation/Montage/Slam/`） |
+| 转向 | 未涉及 | **转向重构**：`BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向，改为攻击分支前置 C++ `UBTT_FocusOnTarget`；**Slam 分支不放该任务** |
+
+> ⚠️ 任务包 `docs/tasks/ATK-02-slam-implement.md` 第 D 节的示例代码是初稿（`UBTD_TargetOffAngle` / `UBTDecorator` / `GetOwner()` / `TargetActorKey`），**与实际入库代码不一致**，以 `Source/ActProject/AI/BTD_TargetOffAngle.h` 为准。
 
 1. **触发角度**：建议保留水平夹角严格大于 60°，让侧移也有风险。若只惩罚穿身，可收窄到大于 90°。在选招瞬间采样，不追溯历史；实测需记录敌人转向是否已把目标转回正面。
 2. **同时满足格挡与绕背条件**：建议沿用 Crush 优先，避免改变已落地的选招顺序。代价是侧后方举盾时可能选到正面招；若希望优先惩罚绕背，则需改为 Slam 优先。两招均可用、仅一招可用、两招均冷却分别验收。
@@ -158,6 +172,8 @@ Montage_Enemy_Slam
 > **2026-12-13 修订（用户拍板）：** 初稿方案是「BTS 读玩家状态 → 写黑板布尔」。实际执行时用户否决：① 单状态判断不值得进黑板；② `BTS_UpdateAIState` 资产已庞大，不再加改动。改为**新建自定义装饰器 `BTD_TargetGuarding`**——BT 分支直接消费，BTS 保持零改动。本节的权限依据：权限表允许 BTD 读黑板（`TargetActor`）与走接口查询，且 BTD 只读不写，不违背分层。
 >
 > **实施结论（2026.12.13，ATK-01）：** BTD 方案已落地 —— `BTD_TargetGuarding` 按本节链路建成并接入 `BT_EnemyBase` Crush 分支；**BTS 零改动、黑板零新增**，无新接口（总数保持 150）。
+>
+> **实施结论（2026.12.14，ATK-02）：** 侧后方条件按本节预告做成 **C++ 装饰器 `UBTDecorator_TargetOffAngle`**（`Source/ActProject/AI/BTD_TargetOffAngle.h`，继承 `UBTDecorator_BlackboardBase`，角度阈值默认 60°），**不占用 BTS、不写黑板、无反射**。但 BTS 并非零改动——为让侧后判定生效，`BTS_UpdateAIState` 的每帧 `InterpSpeed` 转向被移除，转向改为攻击分支前置 C++ 任务 `UBTT_FocusOnTarget`（见下文「转向重构」）。无新接口，接口数保持 150。
 
 ```
 BTD_TargetGuarding（BTDecorator_BlueprintBase，Content/Enemy/AI/Decorator/）
@@ -169,9 +185,11 @@ BTD_TargetGuarding（BTDecorator_BlueprintBase，Content/Enemy/AI/Decorator/）
 ```
 
 > 判定只有这一处，不写黑板、不改 AI 状态；Observer Aborts = None（纯条件）。
-> 后续 Slam 的「侧后方」条件同理做成 `BTD_TargetOffAngle`（点积计算放在装饰器内部），不再占用 BTS。
+> Slam 的「侧后方」条件已做成 C++ 装饰器 `UBTDecorator_TargetOffAngle`（角度计算放在装饰器内部），不占用 BTS。
 
 ### 2.2 BT Selector 分支顺序（`BT_EnemyBase`）
+
+> **实施现状（2026.12.14）：** 下列顺序已落地为 `Crush → Slam → Sweep → Common`。实际分支比本节初稿多一步 **`BTT_FocusOnTarget` 前置对准**（转向重构产物）：需要正面对敌的分支放，**Slam 分支不放**。
 
 ```
 Selector（攻击相关分支重排，其余不动）
@@ -180,11 +198,13 @@ Selector（攻击相关分支重排，其余不动）
 │    BTD：BTD_TargetGuarding（自定义装饰器，见 2.1）
 │    BTD：Distance ≤ 200（沿用现有距离条件写法，非观察者）
 │    BTD：Cooldown 6s（BT 内建 Cooldown 装饰器，需在编辑器核对节点名）
+│    ├─ BTT_FocusOnTarget（前置显式对准，2026.12.14 新增）
 │    └─ BTT_EnemyAttack(Crush)
 ├─【新增】Slam 分支
-│    BTD：BTD_TargetOffAngle（自定义装饰器）
+│    BTD：UBTDecorator_TargetOffAngle（C++ 装饰器，> 60° 判侧后）
 │    BTD：Distance ≤ 250
 │    BTD：Cooldown 8s
+│    ⚠ 不放 BTT_FocusOnTarget —— 保留侧后判定窗口
 │    └─ BTT_EnemyAttack(Slam)
 ├─【不变】Sweep 分支（≤125，正面）
 └─【不变】Common 分支（125~350，BTT 内部随机取行）
@@ -198,6 +218,7 @@ Selector（攻击相关分支重排，其余不动）
 ③ 冷却全部用 BT 内建 Cooldown 装饰器：不占黑板、不占接口、不跨帧状态变量
 ④ BTT_EnemyAttack 仅增加「按行名直出」的调用（本就有 RowName 入参），不改随机逻辑
 ⑤ 令牌 / Attack CD / Exec 检查全部复用 BTS 既有闸门，不分叉
+⑥ 转向不再是 BTS 每帧行为：需要正面对敌的分支前置 BTT_FocusOnTarget，Slam 分支不放（2026.12.14）
 ```
 
 ### 2.3 权重与冷却
@@ -208,6 +229,21 @@ Selector（攻击相关分支重排，其余不动）
 | `Slam` | 条件确定性 | 8s | 冷却期内绕背 → 回落 Chase 转向 / Common |
 
 > 暂不引入权重表。若实测出现「玩家绕背后永远只吃 Slam」「格挡时 Crush 频率过高/过低」，再讨论把冷却改权重（记录在需拍板选项 5）。
+
+### 2.4 转向重构（2026.12.14 新增，原设计未覆盖）
+
+**问题**：本文初稿假设「BTS 零改动」即可落地 Slam。但 `BTS_UpdateAIState` 自 2026.12.8 巡航链路起每帧用 `InterpSpeed` 平滑转向，会在进攻击前强制把敌人面向目标 —— 导致 `TargetOffAngle` **永远判不出侧后方，`Slam` 永不触发**。
+
+**方案**：把转向从「BTS 每帧隐式行为」改为「BT 里可显式摆放的一步」。
+
+| 项 | 位置 | 说明 |
+| --- | --- | --- |
+| 移除 | `BTS_UpdateAIState` | 每帧 `InterpSpeed` 转向 |
+| 新增 | `UBTT_FocusOnTarget`（`Source/ActProject/AI/BTT_FocusOnTarget.h`） | 逐帧 `RInterpConstantTo` 对准黑板目标；带 `YawTolerance` 容差与 `MaxDuration` 超时兜底；只读不写 |
+
+**摆放规则**：需要正面对敌的招式（Crush / Sweep / Common）攻击前先跑本任务；**360° 的 Slam 不放**，否则侧后判定窗口被自己转掉。
+
+**取舍**：Slam 因此拿到判定窗口，代价是追击（Chase）途中敌人不再自动转向目标。追击转身是否需补偿，属实测项。
 
 ---
 
@@ -222,8 +258,10 @@ Selector（攻击相关分支重排，其余不动）
 | 0 | Common | 不变 |
 | 1 | Sweep | 不变 |
 | 2 | Lunge | 不变（仍为空枚举值，无数据行；本设计不动） |
-| 3 | **Crush** | 新增，追加末尾 |
-| 4 | **Slam** | 新增，追加末尾 |
+| 3 | **Crush** | 新增，追加末尾（2026.12.13 已落地） |
+| 4 | **Slam** | 新增，追加末尾（2026.12.14 已落地） |
+
+> **现状（2026.12.14）：共 5 值，`Slam` 已追加。实际序列需在编辑器核对**（`Code/Enum/E_AttackType`）。
 
 ### 3.2 `DT_EnemyAttacks` 新增两行
 
@@ -231,6 +269,8 @@ Selector（攻击相关分支重排，其余不动）
 | --- | --- | --- |
 | AttackType | Crush | Slam |
 | Montage | Montage_Enemy_Crush | Montage_Enemy_Slam |
+
+> ⚠️ **实际蒙太奇名（2026.12.14）**：落地资产为 `Montage_E_G_Slam`（`Content/Enemy/Animation/Montage/Slam/`），**不是本文初稿的 `Montage_Enemy_Slam`**；Crush 同理为 `Montage_E_G_Crush`。表中数值均为调参起点，**以编辑器实际数据为准**。
 | SectionStart | 按蒙太奇定 | 按蒙太奇定 |
 | Next | 空 | 空 |
 | CancelStart | 0（敌人不走取消窗口） | 0 |
@@ -340,18 +380,21 @@ Phase 1 — Crush 全链路（核心包）✅ 已完成（2026.12.13，ATK-01 �
   ├─ DT_EnemyAttacks：Crush 行（调 PoiseDdamageRate 2.0~2.5）
   └─ 验收：第 5 节 #1/#2/#3/#7/#8/#9/#10 全过 + 回归三条（BTS 零改动）
 
-Phase 2 — Slam 全链路
-  ├─ BTD_TargetOffAngle：dot(自身 Forward, 指向目标 2D 方向) < 0.5（只读）
-  ├─ BT：Slam 分支（条件 + 250 距离 + Cooldown 8s）
-  ├─ 按拍板选项 3 实现 360° 判定
-  ├─ DT_EnemyAttacks：Slam 行
+Phase 2 — Slam 全链路 ✅ 已完成（2026.12.14，ATK-02 落地）
+  ├─ 侧后判定：C++ UBTDecorator_TargetOffAngle（角度 > 60°，只读）—— 非蓝图骨架
+  ├─ 转向重构：BTS 移除每帧 InterpSpeed 转向；新增 C++ UBTT_FocusOnTarget
+  │   （正面对敌分支前置，Slam 分支不放）
+  ├─ BT：Slam 分支（TargetOffAngle + 250 距离 + Cooldown 8s + RowName="Slam"）
+  ├─ 360° 判定：按拍板选项 3A 在 BPC_AttackTrace 加全向判定（构造需在编辑器核对）
+  ├─ DT_EnemyAttacks：Slam 行（数值以编辑器为准）
   └─ 验收：第 5 节 #4/#5/#6 + 全节回归
 
-Phase 3 — 打磨与文档同步
+Phase 3 — 打磨与文档同步 ◐ 进行中（2026.12.14 文档已同步，数值与表现待打磨）
   ├─ 数值互调（Crush 疼度 / Slam 半径 / 冷却），确认「每招应对不同」
   ├─ 表现资产接入（环形预警、音效、SweepDust 扬尘随 FX-01）
-  └─ 文档同步：README 历史行 + 接口总览不动（无接口变化，保持 150）；
-     docs/01 枚举表追加两值；docs/03 选招流程更新（新增 BTD 说明）；docs/12 校对项更新
+  └─ 文档同步 ✅：README 历史行已补；docs/01 枚举表 +Slam（5 值）；
+     docs/03 选招流程 + 转向重构章节；docs/12 校对项 ⑰；docs/00 C++ 类清单；
+     docs/tasks/README 状态；本文第 0 / 2 / 3 / 7 节
 ```
 
 **风险与红线提醒：**
@@ -359,9 +402,12 @@ Phase 3 — 打磨与文档同步
 ```
 ① 枚举只追加末尾（现已到 Lunge，Crush/Slam 排其后）
 ② 玩家状态 / 角度条件只放 BTD，只读不写；BTS 保持零改动（拍板修订）
+   ⚠ 2026.12.14 例外：转向重构改动了 BTS（移除每帧 InterpSpeed 转向），属为 Slam 落地所需的必要改动
 ③ 自定义 BTD 用 PerformConditionCheckAI，Observer Aborts = None（纯条件，不打断分支）
+   ⚠ C++ 装饰器 UBTDecorator_TargetOffAngle 继承 UBTDecorator_BlackboardBase，不走蓝图 PerformConditionCheckAI
 ④ Cooldown 用 BT 内建装饰器，禁止在组件里加 SetTimer 做招式冷却（跨组件状态分叉）
 ⑤ Slam 的双段结算风险：若选拍板选项 3B，必须先确认「一次攻击多次命中只结算一次」的既有防重是否覆盖敌侧
+   → 实际采用 3A（单窗口全向判定），未走 3B
 ⑥ 与 DESIGN-BACKSTAB 联动：背刺系统给「绕背」加收益，Slam 给「绕背」加风险，
    两者同时实施前需对齐——背刺判定窗口与 Slam 冷却互相可见，避免出现「背刺永远无法完成」
 ```

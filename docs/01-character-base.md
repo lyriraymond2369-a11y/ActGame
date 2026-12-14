@@ -260,10 +260,11 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | ------ | ---- |
 | Common | 普通攻击 |
 | Sweep  | 横扫（近距离慢招，原地） |
-| Lunge  | 突进（远距离） |
+| Lunge  | 突进（远距离；仅枚举值，无数据行） |
 | Crush  | 破防重击（近距离慢招，高削轫打穿格挡；敌人对格挡中的玩家选招，2026.12.13 接入） |
+| Slam   | 环身震地（360° 绕背惩罚；敌人对侧后方玩家选招，2026.12.14 接入） |
 
-> 共 4 值（`Common` / `Sweep` / `Lunge` / `Crush`），新值一律追加末尾，禁止插中间。
+> 共 5 值（`Common` / `Sweep` / `Lunge` / `Crush` / `Slam`），新值一律追加末尾，禁止插中间。**具体序列需在编辑器核对**（`Code/Enum/E_AttackType`）。
 
 ##### 二，E_HitOutCome（受击类型）
 

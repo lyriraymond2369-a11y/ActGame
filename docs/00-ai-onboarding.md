@@ -41,10 +41,12 @@
   ```
   或用 VS 编译 Editor target / 编辑器 Live Coding；编译后**重启编辑器**新类才会出现在 BT 菜单。
 - **include 铁律**：模块内头文件一律「**双引号 + 相对自身目录的最短路径**」（如 `#include "BTD_TargetGuarding.h"`）。UBT 的 include 根是 `Source/`，若写 `#include "AI/Xxx.h"` 会解析失败并报 **C1083**（已踩过坑）。
-- **已有 C++ 类**：
-  - `UBTDecorator_DistanceThreshold`（`Source/ActProject/AI/`）：零蓝图接口依赖，读黑板浮点距离键判断 `<= Threshold`，BT 里已可挂载（试点已验证链路）。
-  - `UBTD_TargetGuarding`（`Source/ActProject/AI/`，过渡方案）：等价蓝图层「玩家 ActionState == Guard」，经 `FindFunction + ProcessEvent` 反射调蓝图接口消息（`GetActionStateComponent` → `GetActionState`）。
-- **反射桥接脆弱点**：蓝图接口函数改名 / 改签名会让反射版装饰器**静默恒 false**（表现为「招式永不触发」）；改接口时必须同步 C++。终态方案是把最小接口迁 C++ `UINTERFACE`（改用 `Execute_` 静态调用），逐招迁移。
+- **已有 C++ 类**（`Source/ActProject/AI/`，共 3 个）：
+  - `UBTDecorator_DistanceThreshold`（`BTDecorator_DistanceThreshold.h`）：零蓝图接口依赖，读黑板浮点距离键判断 `<= Threshold`，BT 里已可挂载（试点已验证链路）。
+  - `UBTDecorator_TargetOffAngle`（`BTD_TargetOffAngle.h`，2026.12.14）：继承 `UBTDecorator_BlackboardBase`，经 `GetAIOwner()` → `GetPawn()` 取自身，自身 Forward 与指向目标方向各取水平分量归一化，夹角 `> AngleThreshold`（默认 60°）判侧后方；自身 / 目标 / 黑板 / 键名无效或向量退化 → `false`。只读不写、无黑板键、无反射。用于 Slam 分支选招。
+  - `UBTT_FocusOnTarget`（`BTT_FocusOnTarget.h`，2026.12.14）：继承 `UBTTask_BlackboardBase`，逐帧 `RInterpConstantTo` 把自身旋转对准黑板目标；`RotationSpeedDegPerSec`（默认 360，≤0 单帧吸附）/ `YawTolerance`（默认 5°）/ `MaxDuration`（默认 2s，超时也成功）；同步 `SetControlRotation`。只读黑板、不写状态。取代原 `BTS_UpdateAIState` 每帧转向。
+- **转向归属已变（2026.12.14）**：`BTS_UpdateAIState` 不再做每帧 `InterpSpeed` 转向；转向改为攻击分支前置 `UBTT_FocusOnTarget`。**360° 的 Slam 分支不放该任务**，否则侧后判定窗口被转掉。详见 `docs/03` 「转向重构」与 `docs/16` 2.4 节。
+- **反射桥接脆弱点**：`BTD_TargetGuarding` 的 C++ 反射版（`UBTD_TargetGuarding`，`FindFunction + ProcessEvent` 调蓝图接口消息）**目前不在 `Source/` 内**——实际落地的是蓝图版 `Content/Enemy/AI/Decorator/BTD_TargetGuarding.uasset`。若日后启用反射版，蓝图接口函数改名 / 改签名会让它**静默恒 false**（表现为「招式永不触发」），改接口时必须同步 C++。终态方案是把最小接口迁 C++ `UINTERFACE`（改用 `Execute_` 静态调用），逐招迁移。`UBTDecorator_TargetOffAngle` 不涉及蓝图接口，无此脆弱点。
 - **合规**：C++ 源码 `Source/` 正常入库；`Binaries/`、`Intermediate/`、`*.sln` 已被 `.gitignore` 忽略。
 
 ## 5. 模块文档索引（docs/）
@@ -63,6 +65,7 @@
 | `10-misc-features.md` | 其他功能（令牌、HUD 等） |
 | `11-run-maps.md` | 运行导图 |
 | `12-audit.md` | 校对差异清单 / 遗留问题 |
+| `16-atk-expand-design.md` | AI 招式扩展设计（Crush / Slam / Lunge）：选招、判定、资产需求、分阶段实施 |
 
 ## 6. 任务与分工
 

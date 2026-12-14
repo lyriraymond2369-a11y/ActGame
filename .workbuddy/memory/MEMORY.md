@@ -24,7 +24,9 @@ UE 5.8，**蓝图 + C++ 混合**动作战斗（2026.12.13 起启用 C++ 模块�
 ## 已知缺口
 - 霸体未做（`docs/16` 明确：属独立系统，不混进招式包）；无独立攻击冷却（与 WaitTime 共用）。
 - 只有一张自研地图 `Code/Level/L_Start`；多关卡与胜利/清场闭环未做。
-- `UBTD_TargetGuarding` C++ 反射桥接版：文档称已产出，但 `Source/` 内实际无此文件（仅蓝图版 `Content/Enemy/AI/Decorator/BTD_TargetGuarding.uasset`）；反射方案在接口改名/改签名时会静默恒 false。
+- `UBTD_TargetGuarding` C++ 反射桥接版：文档曾称已产出，但 `Source/` 内实际无此文件（仅蓝图版 `Content/Enemy/AI/Decorator/BTD_TargetGuarding.uasset`）；反射方案在接口改名/改签名时会静默恒 false。
+- **转向归属（2026.12.14 重构）**：`BTS_UpdateAIState` 不再做每帧 `InterpSpeed` 转向；转向改为攻击分支前置 C++ `UBTT_FocusOnTarget`（正面对敌分支放，360° 的 Slam 分支不放，否则侧后判定失效）。副作用：Chase 途中不再自动转向，待实测。
+- 现有 C++ 类共 3 个（`Source/ActProject/AI/`）：`UBTDecorator_DistanceThreshold`、`UBTDecorator_TargetOffAngle`、`UBTT_FocusOnTarget`，均只读不写、无黑板键、无反射。
 
 ## 相关项目
 `E:/UE_project/My_Cpp_Project` = C++ 练习田，只作参照，不反向影响本项目（详见用户级 MEMORY.md）。

@@ -76,6 +76,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.13 | C++ 模块启用（混合试点） | 工程由纯蓝图转为「蓝图 + C++ 混合」：新增 `Source/` 模块骨架（`ActProject.Target.cs` / `ActProjectEditor.Target.cs` / `ActProject.Build.cs` / 模块 `ActProject.h` / `ActProject.cpp`，UE 5.8），`.uproject` 增加 `Modules` 段（`ActProject` / `Runtime` / `Default`，按规范由用户手动改）；首个 C++ 试点类 `UBTDecorator_DistanceThreshold`（`Source/ActProject/AI/`，继承 `UBTDecorator_BlackboardBase`，选黑板浮点距离键判断 `<= Threshold`，`CalculateRawConditionValue` 只读黑板、零蓝图接口依赖）；命令行 UBT 编译通过（`Result: Succeeded`），待编辑器 BT 挂载验证；规范新增第 10 条「AI 执行边界：不直接编辑蓝图资产」——AI 不通过 unreal-mcp 或任何自动化方式编辑 `.uasset`，蓝图 / 数据表 / 枚举 / 蒙太奇 / 结构体 / 动画通知一律由人手动建，任务包蓝图步骤写成编辑器人工指引，回报不得声称「已连线 / 已修改蓝图」；`docs/tasks/README.md` 通用规范同步第 6 条同口径约束；C++ include 约定：模块内头文件一律「双引号 + 相对自身目录最短路径」（UBT include 根为 `Source/`，带子目录前缀会解析失败 C1083）；接口数不变，保持 150 | 作者  |
 | 2026.12.13 | AI 招式扩展设计复核 | `docs/16-atk-expand-design.md` 第 0 节补充 Slam 触发角度、选招优先级与预警范围建议；ATK-02 待立项，未改接口或资产。 | 作者 |
 | 2026.12.13 | C++ 试点跑通 · 项目转混合 | 试点链路验收通过：`UBTDecorator_DistanceThreshold` 在编辑器 BT 中成功挂载并进入 PIE 验证（C++ 类视图可见、分支 Add Decorator 出现「Distance <= Threshold」、行为与内建距离装饰器一致）；同日产出过渡方案 `UBTD_TargetGuarding`（反射桥接版，`FindFunction` + `ProcessEvent` 调蓝图接口消息，等价蓝图层「ActionState == Guard」判定）；据此**项目正式转为「蓝图 + C++」混合开发**：后续逻辑优先 C++（Decorator / Task / Service / 组件），蓝图只作资产与配置层，AI 不直接编辑 `.uasset`（规范第 10 条）；`docs/00-ai-onboarding.md` 已同步项目状态与 C++ 约定（模块路径、编译命令、include 铁律、反射桥接脆弱点、接口计数基线 150）；接口数不变，保持 150 | 作者  |
+| 2026.12.14 | 敌人环身震地 Slam 与转向重构 | 落地第 5 招 `Slam`（环身震地，360° 绕背惩罚，AI 招式扩展第二招 / `ATK-02`）：新增蒙太奇 `Montage_E_G_Slam`（`Content/Enemy/Animation/Montage/Slam/`）；`E_AttackType` 末尾追加 `Slam`（现 5 值 `Common` / `Sweep` / `Lunge` / `Crush` / `Slam`，具体序列需在编辑器核对）；`DT_EnemyAttacks` 新增 `Slam` 行（数值以编辑器为准）；**新增 C++ 装饰器 `UBTDecorator_TargetOffAngle`**（`Source/ActProject/AI/`，只读黑板 `TargetActor`，取自身 Forward 与指向目标水平方向的夹角，> 阈值（默认 60°）判定侧后方，只读不写、无黑板键）；**新增 C++ 任务 `UBTT_FocusOnTarget`**（`Source/ActProject/AI/`，逐帧 `RInterpConstantTo` 把自身旋转对准黑板目标，带容差 / 超时兜底，只读不写）；**转向重构**：`BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向（原逻辑会在进攻击前强制面向目标，使 `TargetOffAngle` 永远判不出侧后、`Slam` 永不触发），改由攻击分支前置 `BTT_FocusOnTarget` 显式对准；`BT_EnemyBase` 攻击 Selector 分支顺序 `Crush → Slam → Sweep → Common`（`Slam` 分支不放 `BTT_FocusOnTarget`，保留侧后判定窗口）；`BPC_AttackTrace` 增加 Slam 全向判定（开窗偏移=0、覆盖半径，构造需在编辑器核对）；资产与行为树由用户在编辑器手动完成、C++ 由 AI 产出并编译；无新增接口，接口数保持 150 | 作者  |
 
 ---
 
@@ -392,7 +393,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 ## 计划
 
-> 本模块记录已确认、尚未实施的工作项（截至 2026.12.13）。完成一项后移入「历史」；优先级自上而下。
+> 本模块记录已确认、尚未实施的工作项（截至 2026.12.14）。完成一项后移入「历史」；优先级自上而下。
 
 ### 一、近期（零件就绪，优先做）
 
@@ -408,8 +409,8 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 | #   | 事项                | 说明                                                                                                       | 依赖               |
 | --- | ----------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
-| 6   | ▲ AI 招式扩展（Crush 已接入，Slam 任务包就绪） | 已落地第 4 招 `Crush` 破防重击（2026.12.13：玩家格挡中选破防招，BTD_TargetGuarding + BT 分支，详见历史与 `docs/16-atk-expand-design.md`）；第 5 招 `Slam` 环身震地（360° 绕背惩罚）设计已出并固化为任务包 `ATK-02`（待执行）：BTD_TargetOffAngle（C++/蓝图）+ 距离≤250 + Cooldown 8s + `BPC_AttackTrace` 全向判定（选项 3A）；剩余突进连段（`Lunge` 枚举值已有无数据行） | 每招一套攻击 Montage；`DESIGN-ATK-EXPAND`（设计已完成）/ `ATK-01`（Crush，已完成）/ `ATK-02`（Slam） |
-| 7   | ✅ Idle 巡航系统（已接入） | `BP_PatrolRoute` + `BPI_PatrolRoute`（点/数量）；`BPI_AI` 三个巡航接口（`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板 `InterestPoint` / `PatrolIndex`；`BP_EnemyBase.PatrolRoute`（逐实例指定）+ `BPI_EnemyBase.GetPatrolRoute`；`BT_EB_Patrol` + `BTT_UpdatePatrolPoint`（MoveTo + Wait 循环，感知/受击中断，丢失目标续巡）；移动速度分层 `BPI_Motor.SetMoveSpeed`（巡航/追击分速，`BTS_UpdateAIState` InterpSpeed 转向）；接口数 143 → 150（2026.12.8 完成） | 无；任务包 `CRUISE-01~05` |
+| 6   | ✅ AI 招式扩展（Crush / Slam 已接入，Lunge 待做） | 已落地第 4 招 `Crush` 破防重击（2026.12.13：玩家格挡中选破防招，BTD_TargetGuarding + BT 分支）与第 5 招 `Slam` 环身震地（2026.12.14：360° 绕背惩罚，新增 C++ `UBTDecorator_TargetOffAngle` 侧后方判定 + `UBTT_FocusOnTarget` 显式转身 + `BTS_UpdateAIState` 移除每帧转向 + `BPC_AttackTrace` 全向判定，详见历史与 `docs/16-atk-expand-design.md`）；剩余突进连段（`Lunge` 枚举值已有无数据行） | 每招一套攻击 Montage；`DESIGN-ATK-EXPAND`（设计已完成）/ `ATK-01`（Crush，已完成）/ `ATK-02`（Slam，已完成） |
+| 7   | ✅ Idle 巡航系统（已接入） | `BP_PatrolRoute` + `BPI_PatrolRoute`（点/数量）；`BPI_AI` 三个巡航接口（`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板 `InterestPoint` / `PatrolIndex`；`BP_EnemyBase.PatrolRoute`（逐实例指定）+ `BPI_EnemyBase.GetPatrolRoute`；`BT_EB_Patrol` + `BTT_UpdatePatrolPoint`（MoveTo + Wait 循环，感知/受击中断，丢失目标续巡）；移动速度分层 `BPI_Motor.SetMoveSpeed`（巡航/追击分速）；接口数 143 → 150（2026.12.8 完成）。⚠️ 原记的「`BTS_UpdateAIState` InterpSpeed 转向」已于 2026.12.14 转向重构移除 | 无；任务包 `CRUISE-01~05` |
 | 8   | 玩家背刺          | 玩家从敌人背后攻击触发背刺：背后判定（角度/距离）+ 处决式演出 + 高额伤害；依赖受击感知（已接入）与处决/投技体系 | 背刺 Montage / 判定逻辑；任务包 `DESIGN-BACKSTAB` |
 | 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点 | Niagara 资产；任务包 `FX-01` |
 | 10  | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
