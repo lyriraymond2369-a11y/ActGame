@@ -331,6 +331,20 @@ PlayPerfectDodgeEndSound() 【内部函数】
 >
 > **⚠️ 待确认**：武器刀光迁到特效层后由 `BPI_Effect.SetEffectActive` 开合，需要一个对应的 `E_EffectType` 值（如 `WeaponTrail`）；当前是否已加入该值以编辑器为准，若已加入请在表末尾补一行。
 
+##### 七，E_ExecutionType（处决类型）
+
+| 枚举值     | 枚举含义 |
+| ------- | ---- |
+| None    | 空值保护 / 不执行处决（按现有失败收尾处理） |
+| Normal  | 正常倒地处决（优先判定） |
+| Backstab | 背刺处决（普通敌人 + `AIState == Idle` + 背后半角 <60° + 水平距离 ≤200cm） |
+
+> **资产位置**：`Code/Enum/E_ExecutionType`，与 `E_Team` / `E_AttackType` 同目录。
+>
+> **归属**：处决类型是所有角色共用的分类结果（不属 Player / Enemy 专属），因此归 **CharacterBase 层枚举**，与 `E_Team` 同理；不要放进 `docs/02` 的 Player 专属枚举。
+>
+> **写入与消费**：由玩家侧 `BPC_Combat.JudgeExecuteType(TargetActor)` 判定并返回，`Switch on E_ExecutionType` 分流；普通处决优先 → 背刺 → `None`。设计见 [14，玩家背刺处决设计](14-backstab-design.md)。新值按规范只追加在末尾；实际枚举序列需在编辑器核对。
+
 #### （2）结构体
 
 ##### 一，ST_AttackData

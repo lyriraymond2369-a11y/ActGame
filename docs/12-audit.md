@@ -184,7 +184,8 @@
        → BPI_Combat.DoExecution(TargetActor)`
      Combat 初级过滤只判有效敌人 / 存活；新增【内部函数】`JudgeExecuteType(TargetActor)`：
        正常倒地处决优先 → 背刺 → 均不成立返回 `E_ExecutionType.None`
-     拟新增蓝图枚举 `E_ExecutionType`（`None` / `Normal` / `Backstab`，尚未创建资产）
+     蓝图枚举 `E_ExecutionType` 已创建于 `Code/Enum/E_ExecutionType`（与 `E_Team` 同目录，
+       归 CharacterBase 层枚举；`None` / `Normal` / `Backstab`，实际序列以编辑器为准）
      背刺条件：普通敌人（精英暂不开放）+ `AIState == Idle`（不调 `AI_GetCurrentTarget`）
        + 玩家位于敌人背后半角 <60°（水平向量，点积 < -0.5）+ 水平中心距离 ≤200cm；
        暂不判高度差、玩家朝向或扩展范围检测

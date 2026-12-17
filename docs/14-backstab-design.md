@@ -102,13 +102,13 @@ BPC_Combat.DoExecution(TargetActor)
 
 | 项目 | 类型 | 归属 | 接口计数 |
 | --- | --- | --- | --- |
-| `E_ExecutionType` | 蓝图枚举 | 建议 `Content/Code/Enum/`；`None`、`Normal`、`Backstab`，空值保护值按项目枚举规则放置，其他值只追加 | 不计接口 |
+| `E_ExecutionType` | 蓝图枚举 | **已创建**：`Code/Enum/E_ExecutionType`（与 `E_Team` 同目录，CharacterBase 层枚举）；`None`、`Normal`、`Backstab`，空值保护值按项目枚举规则放置，其他值只追加 | 不计接口 |
 | `JudgeExecuteType(TargetActor)` | 【内部函数】 | `BPC_Combat` | 不计接口 |
 | `OnGrabDamage()` | 【接口】 | `BPI_Combat`，由 `BPC_Combat` 实现，供 `AN_GrabDamage` 玩家路由调用 | +1，150 → 151 |
 | `AN_GrabDamage` 双路分发 | 动画通知资产逻辑 | `BPI_AttackTrace.OnGrabDamage` / `BPI_Combat.OnGrabDamage` | 复用已有接口 + 新接口 |
 | `DT_Executions.Backstab` | 数据行 | `DT_Executions` / `ST_GrabMoveData` | 不计接口 |
 
-`E_ExecutionType` 建议使用**蓝图枚举**。当前分支消费方是蓝图 `BPC_Combat`，枚举承担蓝图 Switch 分流，不需要 C++ 反射或原生逻辑；符合蓝图资产配置层职责。值为 `None`、`Normal`、`Backstab`，实际枚举顺序在编辑器创建时确认，并按规范只追加，不插入已有值中间。C++ 若未来需要直接消费，再独立评估迁移。
+`E_ExecutionType` 已创建为**蓝图枚举**（`Code/Enum/E_ExecutionType`，与 `E_Team` 同目录）。处决类型是所有角色共用的分类结果，归 **CharacterBase 层枚举**（见 [docs/01](01-character-base.md)），不放进 Player 专属枚举。当前分支消费方是蓝图 `BPC_Combat`，枚举承担蓝图 Switch 分流，不需要 C++ 反射或原生逻辑；符合蓝图资产配置层职责。值为 `None`、`Normal`、`Backstab`，实际枚举顺序以编辑器为准，并按规范只追加，不插入已有值中间。C++ 若未来需要直接消费，再独立评估迁移。
 
 ### 接口依赖（均以 README 接口总览及模块文档为准）
 

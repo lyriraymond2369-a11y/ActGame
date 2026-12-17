@@ -304,15 +304,8 @@ Tick 每帧：
 | Walk | 走路   |
 | Run  | 奔跑（Shift 长按 ≥0.2s 的速度档位，见输入映射小节） |
 
-##### 八，E_ExecutionType（处决类型，设计新增·待实施）
+> **`E_ExecutionType`（处决类型）是 CharacterBase 层枚举**（`Code/Enum/E_ExecutionType`，与 `E_Team` 同目录），归 [CharacterBase 数据类型](01-character-base.md#七e_executiontype处决类型)，不放在 Player 专属枚举里；`BPC_Combat.JudgeExecuteType` 返回它并由 `Switch on E_ExecutionType` 分流，见 [14](14-backstab-design.md)。
 
-> 2026.12.17 背刺设计定稿新增的**蓝图枚举**（建议 `Content/Code/Enum/`），**当前尚未创建资产**；由 `BPC_Combat.JudgeExecuteType` 判定、`Switch on E_ExecutionType` 分流。实际枚举顺序在编辑器创建时确认，按规范只追加、不插入已有值中间。详见 [14，玩家背刺处决设计](14-backstab-design.md)。
-
-| 枚举值     | 枚举含义 |
-| ------- | ---- |
-| None    | 空值保护 / 不执行处决（按现有失败收尾处理） |
-| Normal  | 正常倒地处决（优先判定） |
-| Backstab | 背刺处决（普通敌人 + `AIState == Idle` + 背后半角 <60° + 水平距离 ≤200cm） |
 
 ---
 
