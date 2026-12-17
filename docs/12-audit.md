@@ -175,6 +175,29 @@
      `UBTDecorator` / `GetOwner()` / `TargetActorKey`）与实际入库代码不一致，以 Source 为准；
      蒙太奇实际名 `Montage_E_G_Slam`，非任务包写的 `Montage_Enemy_Slam`
    无新增接口 → 接口数不变 150
+
+⑱ 玩家背刺处决设计定稿（2026.12.17，仅设计、未实施）
+   `docs/14-backstab-design.md` 经用户确认定稿；此前仅存在于任务包 `DESIGN-BACKSTAB`（待执行），
+   现任务状态改为「设计已完成（待实施）」。本项不改任何 `.uasset` / 接口，只同步文档。
+   设计要点：
+     入口沿用 `IA_Execute → TryEnterState(Exec) → GetExecuteTarget（前方通道最近命中，遮挡行为不变）
+       → BPI_Combat.DoExecution(TargetActor)`
+     Combat 初级过滤只判有效敌人 / 存活；新增【内部函数】`JudgeExecuteType(TargetActor)`：
+       正常倒地处决优先 → 背刺 → 均不成立返回 `E_ExecutionType.None`
+     拟新增蓝图枚举 `E_ExecutionType`（`None` / `Normal` / `Backstab`，尚未创建资产）
+     背刺条件：普通敌人（精英暂不开放）+ `AIState == Idle`（不调 `AI_GetCurrentTarget`）
+       + 玩家位于敌人背后半角 <60°（水平向量，点积 < -0.5）+ 水平中心距离 ≤200cm；
+       暂不判高度差、玩家朝向或扩展范围检测
+     演出与伤害：`DT_Executions` 新增 `Backstab` 行点播（`Montage_Stealth_Applier` /
+       `Montage_Stealth_Applyee`，非 `Montage_Paired_Stealth_*`）；普通敌人必杀
+       `ExecutionHealthPercent = 1.0`，伤害走 `BPI_Attribute.ReceiveExecutionDamage(HealthPercent)`；
+       复用处决 FOV / 双方顿帧 / 局部慢速；完全静默（不调 `Report Noise Event`、不写 `AI_HandleHit`）
+     通知：攻方打击帧 `AN_GrabDamage` 扩为双路分发（敌人仍走 `BPI_AttackTrace.OnGrabDamage`，
+       玩家攻方走新增【接口】`BPI_Combat.OnGrabDamage()`，`bGrabDamageApplied` 防重，受方不承担）
+   ⚠ 接口数：当前总览仍为 150；实施 `BPI_Combat.OnGrabDamage` 后 `BPI_Combat` 13 → 14、合计预计 150 → 151
+   ⚠ 待人工实施：枚举 / 内部函数 / 数据行 / 蒙太奇 / 通知双路 / 新接口；`Exec` 失败恢复路径需在编辑器核对
+   已同步文档：README（目录 + 计划 #8）、`docs/00`、`docs/02`、`docs/03`、`docs/06`、本文件、
+     `docs/tasks/README.md`、`docs/tasks/DESIGN-BACKSTAB.md`
 ```
 
 ---

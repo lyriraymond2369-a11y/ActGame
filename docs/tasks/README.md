@@ -16,12 +16,13 @@
 | `FX-01` | FX-01-remaining-effects.md | DeepSeek | 无（需 Niagara 资产） | 待执行 |
 | `CLEAN-01` | CLEAN-01-code-cleanup.md | DeepSeek | 无 | **已关闭（拆分）** |
 | `EXEC-01` | EXEC-01-enemy-execute-check.md | DeepSeek | 需编辑器在线 | **已完成** |
+| `EXEC-02` | EXEC-02-execution-completion.md | Composer + 用户编辑器操作 | `DESIGN-BACKSTAB` 已定稿；需编辑器审计 | 待执行（含背刺伤害接入与玩家/敌人处决死亡 RagDoll 设计、审核及接线） |
 | `RENAME-01` | RENAME-01-poisedamage.md | 用户手动 + DeepSeek 同步文档 | 需先备份 | 待执行 |
 | `SYNC-CRUISE` | SYNC-CRUISE.md | DeepSeek | README 已由 Claude 改完 | 待执行 |
 | `ATK-01` | ATK-01-crush-implement.md | DeepSeek | 需编辑器在线 | **已完成** |
 | `ATK-02` | ATK-02-slam-implement.md | DeepSeek | ATK-01 已完成；需编辑器在线 | **已完成** |
 | `SYNC-ATK-01` | SYNC-ATK-01.md | DeepSeek | README 历史行已由 Claude 补 | **已完成** |
-| `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | 待执行 |
+| `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | **设计已完成（2026.12.17 定稿，见 `docs/14-backstab-design.md`；待实施）** |
 | `DESIGN-WEAPON` | DESIGN-WEAPON.md | Composer | 无 | 待执行 |
 | `DESIGN-ATK-EXPAND` | DESIGN-ATK-EXPAND.md | Composer | 无 | **已完成（设计；Crush / Slam 均已落地，Lunge 待做）** |
 
@@ -52,6 +53,8 @@ PIE 验证结果：<按包内验收清单逐条勾选>
 BPI_AI 14 / BPI_CharacterBase 12 / BPI_Combat 13 / BPI_CombatFeedBack 13 /
 BPI_Motor 10 / BPI_EnemyBase 3 / BPI_PatrolRoute 2 / BPI_Effect 3 / BPI_AttackTrace 9 ...
 ```
+
+> **2026.12.17 注**：玩家背刺设计定稿拟新增【接口】`BPI_Combat.OnGrabDamage()`，**实施后** `BPI_Combat` 13 → 14、合计 151；设计阶段接口数仍为 **150**（见 `docs/14-backstab-design.md`）。
 
 巡航链路已完成：合计 **150**（CRUISE-01 +2：BPI_PatrolRoute；CRUISE-02 +1：BPI_EnemyBase.GetPatrolRoute；CRUISE-03 +3：BPI_AI 三接口；CRUISE-04 +1：BPI_Motor.SetMoveSpeed）。
 

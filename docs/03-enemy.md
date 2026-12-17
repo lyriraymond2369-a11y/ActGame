@@ -46,7 +46,7 @@
 | AttackByType   | E_AttackType，FName（RowName）                          | /    | 根据攻击类型发动攻击            |
 | PlayHitMontage | E_AIState（受击等级），E_HitDirection（受击方向） | bool | 查蒙太奇表并播放敌人的受击蒙太奇      |
 | OnGrabContact  | /                                     | /    | 投技接触帧（由 `AN` 经接口触发，**占位**） |
-| OnGrabDamage   | /                                     | /    | 投技打击帧伤害结算入口（由 `AN` 经接口触发，**占位**） |
+| OnGrabDamage   | /                                     | /    | 投技打击帧伤害结算入口（由 `AN` 经接口触发，**占位**）。**背刺设计定稿（2026.12.17，待实施）**：`AN_GrabDamage` 扩为双路分发，此接口保持敌人攻击路径不变，玩家攻方走新增 `BPI_Combat.OnGrabDamage`；背刺命中目标仅限普通敌人且 `AIState == Idle`（不调用 `AI_GetCurrentTarget`），见 [14](14-backstab-design.md) |
 | OnGrabLoopStarted | /                                  | /    | 投技蒙太奇进入 Loop 段的通知（由 `AN` 触发），启动躺地/演出计时器 |
 | OnKnockDownLoopStarted | /                              | /    | 敌人倒地 Montage 进入 Loop 段的通知（由 `AN` 触发），启动倒地计时器 |
 | PlayEnemyKnockDown      | /                              | /    | 播放敌人专用倒地 Montage，不带返回值（使用 `PlayMontage`）          |

@@ -77,6 +77,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.13 | AI 招式扩展设计复核 | `docs/16-atk-expand-design.md` 第 0 节补充 Slam 触发角度、选招优先级与预警范围建议；ATK-02 待立项，未改接口或资产。 | 作者 |
 | 2026.12.13 | C++ 试点跑通 · 项目转混合 | 试点链路验收通过：`UBTDecorator_DistanceThreshold` 在编辑器 BT 中成功挂载并进入 PIE 验证（C++ 类视图可见、分支 Add Decorator 出现「Distance <= Threshold」、行为与内建距离装饰器一致）；同日产出过渡方案 `UBTD_TargetGuarding`（反射桥接版，`FindFunction` + `ProcessEvent` 调蓝图接口消息，等价蓝图层「ActionState == Guard」判定）；据此**项目正式转为「蓝图 + C++」混合开发**：后续逻辑优先 C++（Decorator / Task / Service / 组件），蓝图只作资产与配置层，AI 不直接编辑 `.uasset`（规范第 10 条）；`docs/00-ai-onboarding.md` 已同步项目状态与 C++ 约定（模块路径、编译命令、include 铁律、反射桥接脆弱点、接口计数基线 150）；接口数不变，保持 150 | 作者  |
 | 2026.12.14 | 敌人环身震地 Slam 与转向重构 | 落地第 5 招 `Slam`（环身震地，360° 绕背惩罚，AI 招式扩展第二招 / `ATK-02`）：新增蒙太奇 `Montage_E_G_Slam`（`Content/Enemy/Animation/Montage/Slam/`）；`E_AttackType` 末尾追加 `Slam`（现 5 值 `Common` / `Sweep` / `Lunge` / `Crush` / `Slam`，具体序列需在编辑器核对）；`DT_EnemyAttacks` 新增 `Slam` 行（数值以编辑器为准）；**新增 C++ 装饰器 `UBTDecorator_TargetOffAngle`**（`Source/ActProject/AI/`，只读黑板 `TargetActor`，取自身 Forward 与指向目标水平方向的夹角，> 阈值（默认 60°）判定侧后方，只读不写、无黑板键）；**新增 C++ 任务 `UBTT_FocusOnTarget`**（`Source/ActProject/AI/`，逐帧 `RInterpConstantTo` 把自身旋转对准黑板目标，带容差 / 超时兜底，只读不写）；**转向重构**：`BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向（原逻辑会在进攻击前强制面向目标，使 `TargetOffAngle` 永远判不出侧后、`Slam` 永不触发），改由攻击分支前置 `BTT_FocusOnTarget` 显式对准；`BT_EnemyBase` 攻击 Selector 分支顺序 `Crush → Slam → Sweep → Common`（`Slam` 分支不放 `BTT_FocusOnTarget`，保留侧后判定窗口）；`BPC_AttackTrace` 增加 Slam 全向判定（开窗偏移=0、覆盖半径，构造需在编辑器核对）；资产与行为树由用户在编辑器手动完成、C++ 由 AI 产出并编译；无新增接口，接口数保持 150 | 作者  |
+| 2026.12.17 | 玩家背刺处决设计定稿 | `docs/14-backstab-design.md` 按用户确认完成：沿用 `BP_Player` 的 `TryEnterState(Exec) → GetExecuteTarget（前方通道最近命中，遮挡行为不变）→ BPI_Combat.DoExecution(TargetActor)`；Combat 初级过滤只判有效敌人 / 存活，新增【内部函数】`JudgeExecuteType` 先判正常倒地处决，再判背刺，均不成立返回 `E_ExecutionType.None`；拟新增蓝图枚举 `E_ExecutionType`（`None` / `Normal` / `Backstab`），背刺条件为普通敌人 + `AIState == Idle`（Idle 即无目标）+ 背后半角 <60° + 水平距离 ≤200cm；暂不判高度差、玩家朝向或扩展范围检测；背刺必杀普通敌人、精英暂不开放；使用 `DT_Executions.Backstab` 点名行与 `Montage_Stealth_Applier` / `Montage_Stealth_Applyee`；由 `AN_GrabDamage` 攻方打击帧触发，设计为双路扩展并新增【接口】`BPI_Combat.OnGrabDamage()`（未来实施后接口预计 150 → 151，**当前总览仍为 150**）；复用处决 FOV / 双方顿帧 / 局部慢速，完全静默，不主动报告噪声；只完成设计，资产与接口待人工实施 | 作者 |
 
 ---
 
@@ -98,6 +99,8 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 - [其他功能实现](docs/10-misc-features.md)
 - [运行导图](docs/11-run-maps.md)
 - [校对差异清单](docs/12-audit.md)
+- [玩家背刺处决设计](docs/14-backstab-design.md)
+- [AI 招式扩展设计](docs/16-atk-expand-design.md)
 
 ## 总纲
 
@@ -393,7 +396,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 ## 计划
 
-> 本模块记录已确认、尚未实施的工作项（截至 2026.12.14）。完成一项后移入「历史」；优先级自上而下。
+> 本模块记录已确认、尚未实施的工作项（截至 2026.12.17）。完成一项后移入「历史」；优先级自上而下。
 
 ### 一、近期（零件就绪，优先做）
 
@@ -411,7 +414,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | --- | ----------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
 | 6   | ✅ AI 招式扩展（Crush / Slam 已接入，Lunge 待做） | 已落地第 4 招 `Crush` 破防重击（2026.12.13：玩家格挡中选破防招，BTD_TargetGuarding + BT 分支）与第 5 招 `Slam` 环身震地（2026.12.14：360° 绕背惩罚，新增 C++ `UBTDecorator_TargetOffAngle` 侧后方判定 + `UBTT_FocusOnTarget` 显式转身 + `BTS_UpdateAIState` 移除每帧转向 + `BPC_AttackTrace` 全向判定，详见历史与 `docs/16-atk-expand-design.md`）；剩余突进连段（`Lunge` 枚举值已有无数据行） | 每招一套攻击 Montage；`DESIGN-ATK-EXPAND`（设计已完成）/ `ATK-01`（Crush，已完成）/ `ATK-02`（Slam，已完成） |
 | 7   | ✅ Idle 巡航系统（已接入） | `BP_PatrolRoute` + `BPI_PatrolRoute`（点/数量）；`BPI_AI` 三个巡航接口（`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板 `InterestPoint` / `PatrolIndex`；`BP_EnemyBase.PatrolRoute`（逐实例指定）+ `BPI_EnemyBase.GetPatrolRoute`；`BT_EB_Patrol` + `BTT_UpdatePatrolPoint`（MoveTo + Wait 循环，感知/受击中断，丢失目标续巡）；移动速度分层 `BPI_Motor.SetMoveSpeed`（巡航/追击分速）；接口数 143 → 150（2026.12.8 完成）。⚠️ 原记的「`BTS_UpdateAIState` InterpSpeed 转向」已于 2026.12.14 转向重构移除 | 无；任务包 `CRUISE-01~05` |
-| 8   | 玩家背刺          | 玩家从敌人背后攻击触发背刺：背后判定（角度/距离）+ 处决式演出 + 高额伤害；依赖受击感知（已接入）与处决/投技体系 | 背刺 Montage / 判定逻辑；任务包 `DESIGN-BACKSTAB` |
+| 8   | 玩家背刺（设计定稿，待实施） | 2026.12.17 设计定稿，见 [docs/14-backstab-design.md](docs/14-backstab-design.md)：沿用 `IA_Execute → TryEnterState(Exec) → GetExecuteTarget → BPI_Combat.DoExecution(TargetActor)`；Combat 初级过滤（敌人 / 存活）+ 新增内部函数 `JudgeExecuteType`（正常倒地处决优先 → 背刺 → `None`）；背刺条件为普通敌人 + `AIState == Idle` + 背后半角 <60° + 水平距离 ≤200cm；`E_ExecutionType`（`None` / `Normal` / `Backstab`）；`DT_Executions.Backstab` 行（`Montage_Stealth_Applier` / `Montage_Stealth_Applyee`）必杀普通敌人、完全静默；`AN_GrabDamage` 扩为双路分发并拟新增 `BPI_Combat.OnGrabDamage()`（实施后接口 150 → 151，**当前仍为 150**） | 背刺 Montage / 判定与伤害逻辑 / 新接口，均待人工实施；任务包 `DESIGN-BACKSTAB`（设计已完成） |
 | 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点 | Niagara 资产；任务包 `FX-01` |
 | 10  | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
 | 11  | 胜利 / 清场闭环     | `BP_GameState` 统计存活敌人 → 全灭 → 胜利 UI（复用死亡 UI 模式）；等第 10 项落地                                                       | 多关卡              |

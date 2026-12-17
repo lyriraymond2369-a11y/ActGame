@@ -160,9 +160,10 @@ Tick 每帧：
 | TryGuard         | /    | bool          | 格挡入口：`CanGuard`（CD + 受控）+ 状态查重 + 进状态 + `EnterGuard`。**门槛统一在这里，玩家蓝图不存变量** |
 | OnKnockDownLoopStarted | / | / | 击倒蒙太奇进入 Loop 段的通知（由 `AN_KnockDownLoopStart` 触发）：置位 + 启动躺地计时器 |
 | HandleKnockDownCompleted | / | / | 击倒收尾（**接口化**，供投技/处决演出结束后直接调用）：清计时器/标志 + `ReliefPosture` + `UpdateGuardCD` + `ReliefLocomotion`。开头有状态守卫（仅 `KnockDown` 放行） |
-| DoExecution | Actor（TargetActor） | / | 处决入口（攻击者侧，玩家）：对 `CanBeGrabbed` 为真的目标发起处决，与敌人 `BPC_AttackTrace.HandleGrabTransition` 对称。**仅非受控状态可调** |
+| DoExecution | Actor（TargetActor） | / | 处决入口（攻击者侧，玩家）。**现状**：对 `CanBeGrabbed` 为真的目标发起处决，与敌人 `BPC_AttackTrace.HandleGrabTransition` 对称，**仅非受控状态可调**。**设计定稿（2026.12.17，待实施）**：入口改为先做初级过滤（敌人身份 / 存活），再由新增【内部函数】`JudgeExecuteType(TargetActor)` 判型（正常倒地处决优先 → 背刺 → `None`），并按 `E_ExecutionType` 分流；正常处决资格不再在初级过滤里判断，详见 [14，玩家背刺处决设计](14-backstab-design.md) |
 | OnGrabLoopStarted | / | / | 处决蒙太奇进入 Loop 段的通知（由 `AN_GrabLoopStart` 触发，双路探测 `BPC_AttackTrace` / `BPC_Combat`） |
 | SetPierceWindow | bool（bActive） | / | 冲刺斩穿刺窗口开关：`true` 时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复为 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭 |
+| `OnGrabDamage`（设计新增·待实施） | / | / | **尚未创建**。背刺攻方 `Montage_Stealth_Applier` 打击帧 `AN_GrabDamage` 玩家路径的伤害入口：`BPC_Combat` 对本次背刺做一次性伤害结算（防重），受方不承担伤害通知。`AN_GrabDamage` 设计为双路分发（敌人仍走 `BPI_AttackTrace.OnGrabDamage`，玩家走本接口）；实施后 `BPI_Combat` 13 → 14、合计 150 → 151。见 [14](14-backstab-design.md)。**当前 BPI_Combat 仍为 13 个函数** |
 
 > **位移不再经过 Combat。** `ANS_Move` 直接调 `BPI_Motor.StartMotion` / `StopMotion`，
 > Combat 只负责在动作开始时用 `SetMotionProfile` 下发速度和方向。
@@ -302,6 +303,16 @@ Tick 每帧：
 | Idle | 站立   |
 | Walk | 走路   |
 | Run  | 奔跑（Shift 长按 ≥0.2s 的速度档位，见输入映射小节） |
+
+##### 八，E_ExecutionType（处决类型，设计新增·待实施）
+
+> 2026.12.17 背刺设计定稿新增的**蓝图枚举**（建议 `Content/Code/Enum/`），**当前尚未创建资产**；由 `BPC_Combat.JudgeExecuteType` 判定、`Switch on E_ExecutionType` 分流。实际枚举顺序在编辑器创建时确认，按规范只追加、不插入已有值中间。详见 [14，玩家背刺处决设计](14-backstab-design.md)。
+
+| 枚举值     | 枚举含义 |
+| ------- | ---- |
+| None    | 空值保护 / 不执行处决（按现有失败收尾处理） |
+| Normal  | 正常倒地处决（优先判定） |
+| Backstab | 背刺处决（普通敌人 + `AIState == Idle` + 背后半角 <60° + 水平距离 ≤200cm） |
 
 ---
 
