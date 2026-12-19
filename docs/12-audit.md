@@ -6,7 +6,7 @@
 
 以下是本次扫描发现、与旧版 README 不一致的地方。已按「实际资产」更新到上文，这里留档备查。
 
-> **注**：本清单是历史扫描留档，文中的「接口总数」累计数字截至当时（最大到 99）；当前权威接口总数以 README「0，接口总览」为准，**合计 150**。
+> **注**：本清单是历史扫描留档，文中的「接口总数」累计数字截至当时（最大到 99）；当前权威接口总数以 README「0，接口总览」为准，**合计 153**（2026.12.19 起；此前为 150）。
 
 ### 已修正的文档错误
 
@@ -127,6 +127,11 @@
    → 不是 bug，是缺口。做死亡流程时统一设计：
      玩家：死亡表现 → UI → 重开
      敌人：死亡表现 → 令牌归还（三层兜底里的死亡路径确认）→ 尸体/销毁
+   → 2026.12.19 已基本闭环：玩家死亡 UI / 重开（`docs/02` 4 节）与敌人死亡表现 / 销毁均已落地，
+     死亡 / 处决致死的物理收尾统一为
+     `AN_DeathToRagdoll` → `BPI_CharacterBase.StartRagdoll` → `BPI_CharacterBase.PlayDeadEffect`
+     （死亡特效 + 定时销毁，玩家与敌人两端相同）；**处决死亡无死亡蒙太奇**（`E_DeathType.Execution` 动画绑定置空），见 ⑲。
+     仍未逐条核对：玩家死亡 UI 弹出与定时销毁的先后；敌人令牌归还的死亡路径
 
 ⑭ ATK-01 Crush 已落地（2026.12.13）
    新增：BTD_TargetGuarding（Enemy/AI/Decorator/，BTDecorator_BlueprintBase，
@@ -199,6 +204,44 @@
    ⚠ 待人工实施：枚举 / 内部函数 / 数据行 / 蒙太奇 / 通知双路 / 新接口；`Exec` 失败恢复路径需在编辑器核对
    已同步文档：README（目录 + 计划 #8）、`docs/00`、`docs/02`、`docs/03`、`docs/06`、本文件、
      `docs/tasks/README.md`、`docs/tasks/DESIGN-BACKSTAB.md`
+   → 2026.12.19 已实施，但落点与本条设计不同（`OnGrabDamage` 落在 `BPI_Execution` 而非 `BPI_Combat`），
+     实际接口数 150 → 153，见 ⑲
+
+⑲ 处决伤害接入 + 处决 / 死亡物理收尾统一（2026.12.19，已实施）
+   资产由用户在编辑器手动完成并已跑通；本条只同步文档。
+   处决伤害：
+     `BPI_Execution` 新增【接口】`OnGrabDamage()`（`BPC_Combat` / `BPC_AttackTrace` 双端实现）
+     `BPI_AttackTrace.OnGrabDamage()` 移除
+     `AN_GrabDamage` 从「敌人 AttackTrace 专用」改为统一走 `BPI_Execution.OnGrabDamage`
+       （沿用 `AN_GrabLoopStart` 的既有双路探测：先 `GetAttackTraceComponent`、为空再 `GetCombatComponent`，
+        Cast 目标为接口 `BPI_Execution`，不再按 Owner 的 `BPI_EnemyBase` / `BPI_Player` 分叉）
+     `BPC_Combat` 只对本次有效的处决 / 背刺演出实例响应（判型 `Backstab`、目标有效且存活、单次结算守卫防重），
+       经目标 `BPI_CharacterBase.GetAttributeComponent` → `BPI_Attribute.ReceiveExecutionDamage(1.0)` 结算，
+       通知内不重复播死亡 / RagDoll / 溶解
+     判型沿用【内部函数】`JudgeExecuteType`（正常倒地处决优先 → 背刺 → `None`）与 `E_ExecutionType`；
+       `DT_Executions.Backstab` 行（`Montage_Stealth_Applier` / `Montage_Stealth_Applyee`）已就绪
+   死亡 / 处决物理收尾：
+     处决死亡类型改用 `E_DeathType.Execution`（不再借用 `None` 的空值保护语义，`None` 仍只表示「无 / 未设置」），
+       其死亡动画绑定置空，处决死亡不参与正常死亡动画分派
+     `AN_DeathToRagdoll`（`Code/AnimNotify/`）泛化为两端通用通知（死亡蒙太奇与处决受方蒙太奇共用）
+     收尾统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead`，非致死的投技 / 普通演出空跑），
+       由它播放死亡特效并按定时销毁蓝图；不再新增专用通知
+     攻击者 `HandleExecutionCompleted` 在受害者已死时只清处决记录，不得重播死亡蒙太奇或重复溶解
+     `BPC_AI` / `BT_EnemyBase` / `BTT_PlayEnemyDeath` 的死亡分支随 `E_DeathType.Execution` 与空死亡动画调整，
+       处决死亡不再依赖行为树每帧轮询去播死亡蒙太奇
+   接口数（已按编辑器面板核实）：`BPI_Execution` 4 → 5、`BPI_AttackTrace` 9 → 8、
+     `BPI_CharacterBase` 12 → 15（新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`），合计 **150 → 153**
+   📌 历史行口径变化：README「历史」2026.12.19 行最初写 `BPI_CharacterBase` 12 → 13、合计 150 → 151
+     （注明「以编辑器面板核对为准」）；面板核实后已由用户更新为 12 → 15 / 150 → 153，与本条一致。
+     同步任务不改历史行，过程留档于此。
+   ✅ 已确认（2026.12.19）：玩家死亡同样走 `PlayDeadEffect` 定时销毁（不再保留尸体）；
+     README 历史行当时把「玩家尸体保留 / 死亡 UI 与定时销毁的边界」留作待确认，现按用户确认写入各文档
+   ⚠ 旧文档写的 `AN_Enemy_DeathToRagdoll` 在工程内不存在，实际资产是 `Code/AnimNotify/AN_DeathToRagdoll`
+   ⚠ 待核对：玩家死亡 UI 弹出与 `PlayDeadEffect` 定时销毁的先后、销毁时长；
+     `PlayDeadEffect` / `StartRagdoll` 的精确签名；`BTT_PlayEnemyDeath` / `BPC_AI` 死亡分支的节点级改动
+   已同步文档：README（历史 / 总纲通知列表 / 接口总览 / 计划 #8 #9）、`docs/00`、`docs/01`、`docs/02`、
+     `docs/03`、`docs/06`、`docs/14`、`docs/tasks/README.md`、`docs/tasks/EXEC-02-execution-completion.md`、
+     `docs/tasks/DESIGN-BACKSTAB.md`
 ```
 
 ---

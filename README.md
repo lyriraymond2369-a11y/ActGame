@@ -78,6 +78,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | 2026.12.13 | C++ 试点跑通 · 项目转混合 | 试点链路验收通过：`UBTDecorator_DistanceThreshold` 在编辑器 BT 中成功挂载并进入 PIE 验证（C++ 类视图可见、分支 Add Decorator 出现「Distance <= Threshold」、行为与内建距离装饰器一致）；同日产出过渡方案 `UBTD_TargetGuarding`（反射桥接版，`FindFunction` + `ProcessEvent` 调蓝图接口消息，等价蓝图层「ActionState == Guard」判定）；据此**项目正式转为「蓝图 + C++」混合开发**：后续逻辑优先 C++（Decorator / Task / Service / 组件），蓝图只作资产与配置层，AI 不直接编辑 `.uasset`（规范第 10 条）；`docs/00-ai-onboarding.md` 已同步项目状态与 C++ 约定（模块路径、编译命令、include 铁律、反射桥接脆弱点、接口计数基线 150）；接口数不变，保持 150 | 作者  |
 | 2026.12.14 | 敌人环身震地 Slam 与转向重构 | 落地第 5 招 `Slam`（环身震地，360° 绕背惩罚，AI 招式扩展第二招 / `ATK-02`）：新增蒙太奇 `Montage_E_G_Slam`（`Content/Enemy/Animation/Montage/Slam/`）；`E_AttackType` 末尾追加 `Slam`（现 5 值 `Common` / `Sweep` / `Lunge` / `Crush` / `Slam`，具体序列需在编辑器核对）；`DT_EnemyAttacks` 新增 `Slam` 行（数值以编辑器为准）；**新增 C++ 装饰器 `UBTDecorator_TargetOffAngle`**（`Source/ActProject/AI/`，只读黑板 `TargetActor`，取自身 Forward 与指向目标水平方向的夹角，> 阈值（默认 60°）判定侧后方，只读不写、无黑板键）；**新增 C++ 任务 `UBTT_FocusOnTarget`**（`Source/ActProject/AI/`，逐帧 `RInterpConstantTo` 把自身旋转对准黑板目标，带容差 / 超时兜底，只读不写）；**转向重构**：`BTS_UpdateAIState` 移除每帧 `InterpSpeed` 转向（原逻辑会在进攻击前强制面向目标，使 `TargetOffAngle` 永远判不出侧后、`Slam` 永不触发），改由攻击分支前置 `BTT_FocusOnTarget` 显式对准；`BT_EnemyBase` 攻击 Selector 分支顺序 `Crush → Slam → Sweep → Common`（`Slam` 分支不放 `BTT_FocusOnTarget`，保留侧后判定窗口）；`BPC_AttackTrace` 增加 Slam 全向判定（开窗偏移=0、覆盖半径，构造需在编辑器核对）；资产与行为树由用户在编辑器手动完成、C++ 由 AI 产出并编译；无新增接口，接口数保持 150 | 作者  |
 | 2026.12.17 | 玩家背刺处决设计定稿 | `docs/14-backstab-design.md` 按用户确认完成：沿用 `BP_Player` 的 `TryEnterState(Exec) → GetExecuteTarget（前方通道最近命中，遮挡行为不变）→ BPI_Combat.DoExecution(TargetActor)`；Combat 初级过滤只判有效敌人 / 存活，新增【内部函数】`JudgeExecuteType` 先判正常倒地处决，再判背刺，均不成立返回 `E_ExecutionType.None`；新增蓝图枚举 `E_ExecutionType`（`Code/Enum/E_ExecutionType`，CharacterBase 层枚举；`None` / `Normal` / `Backstab`），背刺条件为普通敌人 + `AIState == Idle`（Idle 即无目标）+ 背后半角 <60° + 水平距离 ≤200cm；暂不判高度差、玩家朝向或扩展范围检测；背刺必杀普通敌人、精英暂不开放；使用 `DT_Executions.Backstab` 点名行与 `Montage_Stealth_Applier` / `Montage_Stealth_Applyee`；由 `AN_GrabDamage` 攻方打击帧触发，设计为双路扩展并新增【接口】`BPI_Combat.OnGrabDamage()`（未来实施后接口预计 150 → 151，**当前总览仍为 150**）；复用处决 FOV / 双方顿帧 / 局部慢速，完全静默，不主动报告噪声；只完成设计，资产与接口待人工实施 | 作者 |
+| 2026.12.19 | 处决伤害接入与处决 / 死亡物理收尾统一 | 玩家发起处决的打击帧伤害落地：`BPI_Execution` 新增【接口】`OnGrabDamage()`（`BPC_Combat` / `BPC_AttackTrace` 双端实现），`BPI_AttackTrace.OnGrabDamage()` 移除，`AN_GrabDamage` 从「敌人 `AttackTrace` 专用」改为统一走 `BPI_Execution.OnGrabDamage`（沿用 `AN_GrabLoopStart` 的既有双路探测：先 `GetAttackTraceComponent`、为空再 `GetCombatComponent`，Cast 目标为接口 `BPI_Execution`，不再按 Owner 的 `BPI_EnemyBase` / `BPI_Player` 分叉）；`BPC_Combat` 只对本次有效的处决 / 背刺演出实例响应（判型为 `Backstab`、目标有效且存活、单次结算守卫防重），经目标 `BPI_CharacterBase.GetAttributeComponent` → `BPI_Attribute.ReceiveExecutionDamage(1.0)` 结算，不在通知里重复播死亡 / RagDoll / 溶解；判型沿用【内部函数】`JudgeExecuteType`（正常倒地处决优先 → 背刺 → `None`）与 `E_ExecutionType`，`DT_Executions.Backstab` 行（`Montage_Stealth_Applier` / `Montage_Stealth_Applyee`）已就绪。处决致死物理收尾收敛为一条链：处决死亡类型改用 `E_DeathType.Execution`（**不再借用 `None` 的空值保护语义**，`None` 仍只表示「无 / 未设置」），其死亡动画绑定置空，处决死亡不参与正常死亡动画分派；`AN_DeathToRagdoll` 泛化为两端通用通知（死亡蒙太奇与处决受方蒙太奇共用，具体蒙太奇以编辑器为准），通知链统一走 `CharacterBase`（守卫 `IsDead`，非致死的投技 / 普通演出空跑；`StartRagdoll` 切物理、`PlayDeadEffect` 播死亡特效并按定时销毁），**不再新增专用通知**；普通死亡与处决死亡共用同一收尾口，攻击者 `HandleExecutionCompleted` 在受害者已死时只清处决记录、不得重播死亡蒙太奇或重复溶解；`BPC_AI` / `BT_EnemyBase` / `BTT_PlayEnemyDeath` 的死亡分支随 `E_DeathType.Execution` 与空死亡动画调整，处决死亡不再依赖行为树每帧轮询去播死亡蒙太奇。接口数（已按编辑器「我的蓝图 → 函数」面板核实）：`BPI_Execution` 4 → 5（新增 `OnGrabDamage`）、`BPI_AttackTrace` 9 → 8（移除 `OnGrabDamage`）、`BPI_CharacterBase` 12 → 15（新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`）、`BPI_Combat` 13 不变，合计 **150 → 153**；本次只同步历史模块，接口总览与各模块文档（`docs/01` / `03` / `06` / `12` / `14`、`docs/tasks`）由后续同步任务按本行更新。资产侧由用户在编辑器手动完成并已跑通（处决伤害与处决致死物理收尾）；玩家与敌人统一按 `PlayDeadEffect` 定时销毁（**玩家不再保留尸体**），死亡 UI 弹出与销毁的先后、销毁时长以编辑器为准 | 作者 |
 
 ---
 
@@ -124,7 +125,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 > ③ 互不相干的表现不要塞进同一个分发器：完美格挡 / 完美闪避各自独立，禁止为了省一个分发器去改 `OnDamageApplied` 的签名。
 
 > **不属于事件分发器、但由动画通知直接调用的接口函数**（走 `BPI`，占接口计数，见 `docs/06-animation-notifies.md`）：
-> `BPI_Combat.OnAttackWindow(bool)`、`BPI_AttackTrace.OnAttackWindow(bool)`、`BPI_AttackTrace.OnKnockDownLoopStarted()`、`BPI_AttackTrace.OnGrabContact()`、`BPI_AttackTrace.OnGrabDamage()`、`BPI_AttackTrace.OnGrabLoopStarted()`。
+> `BPI_Combat.OnAttackWindow(bool)`、`BPI_AttackTrace.OnAttackWindow(bool)`、`BPI_AttackTrace.OnKnockDownLoopStarted()`、`BPI_AttackTrace.OnGrabContact()`、`BPI_Execution.OnGrabDamage()`（2026.12.19 起统一入口，`BPC_Combat` / `BPC_AttackTrace` 双端实现；原 `BPI_AttackTrace.OnGrabDamage` 已移除）、`BPI_AttackTrace.OnGrabLoopStarted()`、`BPI_CharacterBase.StartRagdoll()`（由 `AN_DeathToRagdoll` 调用）。
 
 ---
 
@@ -368,7 +369,7 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 
 | 接口                       | 目录                                 | 函数数 | 对应实现               |
 | ------------------------ | ---------------------------------- | --- | ------------------ |
-| BPI_CharacterBase        | Code/Interface                     | 12  | 无（纯接口，所有组件获取的统一入口） |
+| BPI_CharacterBase        | Code/Interface                     | 15  | 无（纯接口，所有组件获取的统一入口） |
 | BPI_Attribute            | Code/ActorComponent/Attribute      | 21  | BPC_Attribute      |
 | BPI_CombatFeedBack       | Code/ActorComponent/CombatFeedBack | 13  | BPC_CombatFeedBack |
 | BPI_Motor                | Code/ActorComponent/Motor          | 10  | BPC_Motor          |
@@ -383,20 +384,26 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | BPI_Combat               | Player/Component/Combat            | 13  | BPC_Combat         |
 | BPI_LockOn               | Player/Component/LockOn            | 5   | BPC_LockOn         |
 | BPI_EnemyBase            | Enemy                              | 3   | BP_EnemyBase       |
-| BPI_AttackTrace          | Enemy/Component/AttackTrace        | 9   | BPC_AttackTrace    |
+| BPI_AttackTrace          | Enemy/Component/AttackTrace        | 8   | BPC_AttackTrace    |
 | BPI_AI                   | Enemy/Component/AI                 | 14  | BPC_AI             |
 | BPI_PatrolRoute          | Code/Actors/PatrolRoute            | 2   | BP_PatrolRoute     |
-| BPI_Execution            | Player/Component/Combat            | 4   | BPC_Combat / BPC_AttackTrace |
+| BPI_Execution            | Player/Component/Combat            | 5   | BPC_Combat / BPC_AttackTrace |
 | WBPI_DeathScreen         | Player/UI/DeathScreen              | 1   | WBP_DeathScreen    |
 | WBPI_PlayerHUD           | Player/UI/PlayerHUD                | 2   | WBP_PlayerHUD      |
 
-合计 150 个接口函数。
+合计 153 个接口函数。
+
+> **2026.12.19 变更（处决伤害接入 + 处决 / 死亡物理收尾统一）**：
+> - `BPI_Execution` 4 → 5：新增【接口】`OnGrabDamage()`，由 `BPC_Combat`（玩家攻方）与 `BPC_AttackTrace`（敌人攻方）双端实现；`AN_GrabDamage` 统一走它。
+> - `BPI_AttackTrace` 9 → 8：原 `OnGrabDamage()` 移除（不再单独占接口）。
+> - `BPI_CharacterBase` 12 → 15：新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`。
+> - 合计 150 → **153**（已按编辑器「我的蓝图 → 函数」面板核实）；「历史」表 2026.12.19 行的接口计数与本节一致。
 
 ---
 
 ## 计划
 
-> 本模块记录已确认、尚未实施的工作项（截至 2026.12.17）。完成一项后移入「历史」；优先级自上而下。
+> 本模块记录已确认、尚未实施的工作项（截至 2026.12.19）。完成一项后移入「历史」；优先级自上而下。
 
 ### 一、近期（零件就绪，优先做）
 
@@ -414,8 +421,8 @@ README 负责项目入口、历史、规范和接口总览；功能细节按模�
 | --- | ----------------- | -------------------------------------------------------------------------------------------------------- | ---------------- |
 | 6   | ✅ AI 招式扩展（Crush / Slam 已接入，Lunge 待做） | 已落地第 4 招 `Crush` 破防重击（2026.12.13：玩家格挡中选破防招，BTD_TargetGuarding + BT 分支）与第 5 招 `Slam` 环身震地（2026.12.14：360° 绕背惩罚，新增 C++ `UBTDecorator_TargetOffAngle` 侧后方判定 + `UBTT_FocusOnTarget` 显式转身 + `BTS_UpdateAIState` 移除每帧转向 + `BPC_AttackTrace` 全向判定，详见历史与 `docs/16-atk-expand-design.md`）；剩余突进连段（`Lunge` 枚举值已有无数据行） | 每招一套攻击 Montage；`DESIGN-ATK-EXPAND`（设计已完成）/ `ATK-01`（Crush，已完成）/ `ATK-02`（Slam，已完成） |
 | 7   | ✅ Idle 巡航系统（已接入） | `BP_PatrolRoute` + `BPI_PatrolRoute`（点/数量）；`BPI_AI` 三个巡航接口（`AI_GetPatrolRoute` / `AI_HandlePatrolIndex` / `AI_ClearPatrolIndex`），`BPC_AI` 维护 `PatrolRoute` / `PatrolIndex` / `PatrolDirection`，黑板 `InterestPoint` / `PatrolIndex`；`BP_EnemyBase.PatrolRoute`（逐实例指定）+ `BPI_EnemyBase.GetPatrolRoute`；`BT_EB_Patrol` + `BTT_UpdatePatrolPoint`（MoveTo + Wait 循环，感知/受击中断，丢失目标续巡）；移动速度分层 `BPI_Motor.SetMoveSpeed`（巡航/追击分速）；接口数 143 → 150（2026.12.8 完成）。⚠️ 原记的「`BTS_UpdateAIState` InterpSpeed 转向」已于 2026.12.14 转向重构移除 | 无；任务包 `CRUISE-01~05` |
-| 8   | 玩家背刺（设计定稿，待实施） | 2026.12.17 设计定稿，见 [docs/14-backstab-design.md](docs/14-backstab-design.md)：沿用 `IA_Execute → TryEnterState(Exec) → GetExecuteTarget → BPI_Combat.DoExecution(TargetActor)`；Combat 初级过滤（敌人 / 存活）+ 新增内部函数 `JudgeExecuteType`（正常倒地处决优先 → 背刺 → `None`）；背刺条件为普通敌人 + `AIState == Idle` + 背后半角 <60° + 水平距离 ≤200cm；`E_ExecutionType`（`None` / `Normal` / `Backstab`）；`DT_Executions.Backstab` 行（`Montage_Stealth_Applier` / `Montage_Stealth_Applyee`）必杀普通敌人、完全静默；`AN_GrabDamage` 扩为双路分发并拟新增 `BPI_Combat.OnGrabDamage()`（实施后接口 150 → 151，**当前仍为 150**） | 背刺 Montage / 判定与伤害逻辑 / 新接口，均待人工实施；任务包 `DESIGN-BACKSTAB`（设计已完成） |
-| 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `OnGrabDamage`）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点 | Niagara 资产；任务包 `FX-01` |
+| 8   | ✅ 玩家背刺（已接入，2026.12.19） | 设计见 [docs/14-backstab-design.md](docs/14-backstab-design.md)（2026.12.17 定稿，2026.12.19 实施）：沿用 `IA_Execute → TryEnterState(Exec) → GetExecuteTarget → BPI_Combat.DoExecution(TargetActor)`；Combat 初级过滤（敌人 / 存活）+【内部函数】`JudgeExecuteType`（正常倒地处决优先 → 背刺 → `None`）；背刺条件为普通敌人 + `AIState == Idle` + 背后半角 <60° + 水平距离 ≤200cm；`E_ExecutionType`（`None` / `Normal` / `Backstab`）；`DT_Executions.Backstab` 行（`Montage_Stealth_Applier` / `Montage_Stealth_Applyee`）必杀普通敌人、完全静默。**实施落点与设计不同**：`OnGrabDamage()` 落在 `BPI_Execution`（`BPC_Combat` / `BPC_AttackTrace` 双端实现），`BPI_AttackTrace.OnGrabDamage` 移除，`AN_GrabDamage` 统一走 `BPI_Execution.OnGrabDamage`；伤害经目标 `BPI_CharacterBase.GetAttributeComponent` → `BPI_Attribute.ReceiveExecutionDamage(1.0)` 结算；处决 / 死亡物理收尾统一走 `E_DeathType.Execution` + `AN_DeathToRagdoll` + `BPI_CharacterBase.PlayDeadEffect`。接口 150 → **153** | 无（资产由用户在编辑器完成并已跑通）；任务包 `DESIGN-BACKSTAB`（设计已完成）/ `EXEC-02`（阶段 1 完成，阶段 2 已接线） |
+| 9   | 特效层剩余类型接入     | `ExecutionBurst`（处决打击帧 `BPI_Execution.OnGrabDamage` 应用处）、`SweepDust`（横扫尘土）填 `DT_Effects` 与调用点 | Niagara 资产；任务包 `FX-01` |
 | 10  | 多关卡与关卡流程      | 一关一关模式的先决条件：先设计多个关卡再做关卡切换；之后才谈胜利闭环                                                                       | 关卡设计             |
 | 11  | 胜利 / 清场闭环     | `BP_GameState` 统计存活敌人 → 全灭 → 胜利 UI（复用死亡 UI 模式）；等第 10 项落地                                                       | 多关卡              |
 | 12  | 武器系统优化        | 拔剑 / 收剑过渡（腰间拔剑入场动画与武器绑定切换）、武器装备与切换系统（多武器管理：拾取/切换/对应 Montage 与判定数据）；与特效层刀光挂点、`BPI_WeaponBase` 扩展联动 | 武器模型 / 拔剑动画 / 多套武器数据；任务包 `DESIGN-WEAPON` |

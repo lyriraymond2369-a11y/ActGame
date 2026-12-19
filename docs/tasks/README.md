@@ -16,13 +16,14 @@
 | `FX-01` | FX-01-remaining-effects.md | DeepSeek | 无（需 Niagara 资产） | 待执行 |
 | `CLEAN-01` | CLEAN-01-code-cleanup.md | DeepSeek | 无 | **已关闭（拆分）** |
 | `EXEC-01` | EXEC-01-enemy-execute-check.md | DeepSeek | 需编辑器在线 | **已完成** |
-| `EXEC-02` | EXEC-02-execution-completion.md | Composer + 用户编辑器操作 | `DESIGN-BACKSTAB` 已定稿；需编辑器审计 | 待执行（含背刺伤害接入与玩家/敌人处决死亡 RagDoll 设计、审核及接线） |
+| `EXEC-02` | EXEC-02-execution-completion.md | Composer + 用户编辑器操作 | `DESIGN-BACKSTAB` 已定稿；需编辑器审计 | **阶段 1 / 2 已由用户在编辑器实施并跑通（2026.12.19）**；剩余待核对项见 `docs/12` ⑲ |
 | `RENAME-01` | RENAME-01-poisedamage.md | 用户手动 + DeepSeek 同步文档 | 需先备份 | 待执行 |
 | `SYNC-CRUISE` | SYNC-CRUISE.md | DeepSeek | README 已由 Claude 改完 | 待执行 |
 | `ATK-01` | ATK-01-crush-implement.md | DeepSeek | 需编辑器在线 | **已完成** |
 | `ATK-02` | ATK-02-slam-implement.md | DeepSeek | ATK-01 已完成；需编辑器在线 | **已完成** |
 | `SYNC-ATK-01` | SYNC-ATK-01.md | DeepSeek | README 历史行已由 Claude 补 | **已完成** |
-| `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | **设计已完成（2026.12.17 定稿，见 `docs/14-backstab-design.md`；待实施）** |
+| `SYNC-EXEC-02` | SYNC-EXEC-02.md | DeepSeek（仅改 Markdown） | README 历史行 `2026.12.19` 已由 Claude 写入；接口面板已核实（合计 153） | **已完成（2026.12.19）**；剩余节点级核对项见包内 §3 |
+| `DESIGN-BACKSTAB` | DESIGN-BACKSTAB.md | Composer | 无 | **设计已完成（2026.12.17 定稿，见 `docs/14-backstab-design.md`）；已实施（2026.12.19）** |
 | `DESIGN-WEAPON` | DESIGN-WEAPON.md | Composer | 无 | 待执行 |
 | `DESIGN-ATK-EXPAND` | DESIGN-ATK-EXPAND.md | Composer | 无 | **已完成（设计；Crush / Slam 均已落地，Lunge 待做）** |
 
@@ -55,6 +56,8 @@ BPI_Motor 10 / BPI_EnemyBase 3 / BPI_PatrolRoute 2 / BPI_Effect 3 / BPI_AttackTr
 ```
 
 > **2026.12.17 注**：玩家背刺设计定稿拟新增【接口】`BPI_Combat.OnGrabDamage()`，**实施后** `BPI_Combat` 13 → 14、合计 151；设计阶段接口数仍为 **150**（见 `docs/14-backstab-design.md`）。
+>
+> **2026.12.19 注（实际实施，与设计不同）**：`OnGrabDamage()` 落在 `BPI_Execution`（`BPC_Combat` / `BPC_AttackTrace` 双端实现），`BPI_AttackTrace.OnGrabDamage()` 移除；`BPI_CharacterBase` 同时新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`。当前基线：`BPI_Execution` 5 / `BPI_AttackTrace` 8 / `BPI_CharacterBase` 15 / `BPI_Combat` 13，合计 **153**（已按编辑器面板核实）。
 
 巡航链路已完成：合计 **150**（CRUISE-01 +2：BPI_PatrolRoute；CRUISE-02 +1：BPI_EnemyBase.GetPatrolRoute；CRUISE-03 +3：BPI_AI 三接口；CRUISE-04 +1：BPI_Motor.SetMoveSpeed）。
 

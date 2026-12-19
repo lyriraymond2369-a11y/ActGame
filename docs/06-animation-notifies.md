@@ -65,29 +65,47 @@
 
 ## 7-2，处决 / 投技通知
 
-> 处决与投技的演出同样靠动画通知驱动。敌人作为发起方时通知落在 `BPC_AttackTrace`；玩家作为发起方时经 `BPC_Combat`（当前仅 `AN_GrabLoopStart` 为双路探测；`AN_GrabDamage` 玩家路径为背刺设计定稿，待实施）。
+> 处决与投技的演出同样靠动画通知驱动。**2026.12.19 起 `AN_GrabDamage` 与 `AN_GrabLoopStart` 一样走双路探测**，最终 Cast 目标统一为接口，不再按 Owner 分叉到两个不同接口。
 
 | 通知                 | 类型     | 调用的接口                                                                             | 职责                                          |
 | ------------------ | ------ | --------------------------------------------------------------------------------- | ------------------------------------------- |
 | `AN_GrabContact`   | Notify | `BPI_AttackTrace.OnGrabContact`                                                    | 投技接触帧（对齐用，**占位**）                            |
-| `AN_GrabDamage`    | Notify | **现状**：`BPI_AttackTrace.OnGrabDamage`（敌人投技占位）；**设计定稿（待实施）双路分发**：敌人仍走 `BPI_AttackTrace.OnGrabDamage`，玩家攻方走新增 `BPI_Combat.OnGrabDamage` | 投技 / 处决打击帧伤害结算入口（`bGrabDamageApplied` 防重）；背刺分支由攻方 `Montage_Stealth_Applier` 打击帧触发 `BPC_Combat` 一次性伤害结算，重复通知不得重复扣血；受方不承担伤害通知。见 [14](14-backstab-design.md) |
+| `AN_GrabDamage`    | Notify | **统一 `BPI_Execution.OnGrabDamage()`**（`BPC_Combat` / `BPC_AttackTrace` 双端实现；原 `BPI_AttackTrace.OnGrabDamage` 已移除） | 投技 / 处决打击帧伤害结算入口。沿用 `AN_GrabLoopStart` 的既有双路探测：先 `GetAttackTraceComponent`、为空再 `GetCombatComponent`，Cast 目标为接口 `BPI_Execution`。玩家侧 `BPC_Combat` 只对本次有效的处决 / 背刺演出实例响应（判型 `Backstab`、目标有效且存活、单次结算守卫防重），经目标 `BPI_CharacterBase.GetAttributeComponent` → `BPI_Attribute.ReceiveExecutionDamage(1.0)` 结算，**通知内不重复播死亡 / RagDoll / 溶解**；受方不承担伤害通知。见 [14](14-backstab-design.md) |
 | `AN_GrabLoopStart` | Notify | **双路探测**：优先 `BPI_AttackTrace.OnGrabLoopStarted`，为空再用 `BPI_Combat.OnGrabLoopStarted` | 处决 / 投技蒙太奇进入 Loop 段：启动演出计时器，到期跳转 `End`        |
 
 **要点：**
 
 ```
-① AN_GrabLoopStart 是当前唯一「双端探测」的通知
-   先 GetAttackTraceComponent，为空再 GetCombatComponent
+① 双路探测（先 GetAttackTraceComponent，为空再 GetCombatComponent）
    → 敌人（有 AttackTrace）与玩家（只有 Combat）都能作为处决发起者
-
-   ⭐ 设计定稿（2026.12.17，待实施）：AN_GrabDamage 也扩为双路分发
-      敌人 → BPI_AttackTrace.OnGrabDamage；玩家 → 新增 BPI_Combat.OnGrabDamage
-      双路探测 / 分支的具体连线在实施时按编辑器既有模式核对；接口 150 → 151 待实施
+   ⭐ 2026.12.19：AN_GrabDamage 也改成同一套双路探测，
+      但最终 Cast 目标是接口 BPI_Execution（双端实现），
+      不再按 Owner 的 BPI_EnemyBase / BPI_Player 分叉到两个接口
 
 ② 处决收尾以攻击者蒙太奇结束为权威，攻击者调受害者的 HandleExecutionCompleted
-   → 受害者此时若已死亡，直接走死亡动画，不回流 Locomotion
+   → 受害者此时若已死亡，只清处决记录，不得重播死亡蒙太奇、不得重复溶解
 
 ③ 这三个通知属动画通知调用的接口函数，不算事件分发器
+```
+
+---
+
+## 7-3，死亡 / 处决物理收尾通知（2026.12.19 统一）
+
+> 普通死亡与处决死亡共用同一条收尾链，**不再新增专用通知**。
+
+| 通知                 | 类型     | 调用的接口                                        | 职责                                          |
+| ------------------ | ------ | -------------------------------------------- | ------------------------------------------- |
+| `AN_DeathToRagdoll` | Notify | `BPI_CharacterBase.IsCharacterDead()` 守卫 → `BPI_CharacterBase.StartRagdoll()`；收尾统一走 `BPI_CharacterBase.PlayDeadEffect` | **两端通用通知**（`Code/AnimNotify/`）：死亡蒙太奇与处决受方蒙太奇共用，具体蒙太奇以编辑器为准。`PlayDeadEffect` 守卫 `IsDead`（非致死的投技 / 普通演出空跑），播放死亡特效并按定时销毁角色蓝图（玩家与敌人两端相同） |
+
+**要点：**
+
+```
+① 处决死亡类型用 E_DeathType.Execution，其死亡动画绑定置空，不参与正常死亡动画分派
+   → None 仍只表示「无 / 未设置」，不再被处决借用
+② 收尾链：AN_DeathToRagdoll → StartRagdoll → PlayDeadEffect（死亡特效 + 定时销毁）
+③ 旧文档里的 AN_Enemy_DeathToRagdoll 在工程内不存在，实际资产是 Code/AnimNotify/AN_DeathToRagdoll
+④ 玩家同样按定时销毁（不再保留尸体）；死亡 UI 与销毁时机以编辑器为准
 ```
 
 ---

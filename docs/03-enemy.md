@@ -46,11 +46,12 @@
 | AttackByType   | E_AttackType，FName（RowName）                          | /    | 根据攻击类型发动攻击            |
 | PlayHitMontage | E_AIState（受击等级），E_HitDirection（受击方向） | bool | 查蒙太奇表并播放敌人的受击蒙太奇      |
 | OnGrabContact  | /                                     | /    | 投技接触帧（由 `AN` 经接口触发，**占位**） |
-| OnGrabDamage   | /                                     | /    | 投技打击帧伤害结算入口（由 `AN` 经接口触发，**占位**）。**背刺设计定稿（2026.12.17，待实施）**：`AN_GrabDamage` 扩为双路分发，此接口保持敌人攻击路径不变，玩家攻方走新增 `BPI_Combat.OnGrabDamage`；背刺命中目标仅限普通敌人且 `AIState == Idle`（不调用 `AI_GetCurrentTarget`），见 [14](14-backstab-design.md) |
 | OnGrabLoopStarted | /                                  | /    | 投技蒙太奇进入 Loop 段的通知（由 `AN` 触发），启动躺地/演出计时器 |
 | OnKnockDownLoopStarted | /                              | /    | 敌人倒地 Montage 进入 Loop 段的通知（由 `AN` 触发），启动倒地计时器 |
 | PlayEnemyKnockDown      | /                              | /    | 播放敌人专用倒地 Montage，不带返回值（使用 `PlayMontage`）          |
-| PlayEnemyDeath | E_DeathType | / | 按 `DeathType` 播放敌人死亡蒙太奇；蒙太奇 `On Completed` 时调 `BPI_Effect.StartDissolve` 驱动 Mesh 溶解（各材质槽生成 MID、`NS_Dissolve` 的 `Dissolve` 参数 1→0、灰尘只在边缘），溶解完销毁 Actor；Ragdoll 由 `AN_Enemy_DeathToRagdoll` 先切换 |
+| PlayEnemyDeath | E_DeathType | / | 按 `DeathType` 播放敌人死亡蒙太奇。**2026.12.19 起**：`E_DeathType.Execution` 的死亡动画绑定置空，处决死亡不参与正常死亡动画分派，也不再依赖行为树每帧轮询去播死亡蒙太奇；Ragdoll 由两端通用通知 `AN_DeathToRagdoll`（`Code/AnimNotify/`）切 `BPI_CharacterBase.StartRagdoll`，收尾统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead` → 死亡特效 → 定时销毁 Actor）。`BPC_AI` / `BT_EnemyBase` / `BTT_PlayEnemyDeath` 的死亡分支已随之调整，节点细节以编辑器为准 |
+
+> **函数数：8**（2026.12.19 起；原 9）。原 `BPI_AttackTrace.OnGrabDamage()` **已移除**，打击帧伤害统一走 `BPI_Execution.OnGrabDamage()`（`BPC_AttackTrace` 与 `BPC_Combat` 双端实现），`AN_GrabDamage` 不再按 Owner 分叉到两个接口。敌人侧 `BPC_AttackTrace` 同时是 `BPI_Execution` 的实现方（`CanBeGrabbed` / `PlayExecutionVictim` / `JumpExecutionToEnd` / `HandleExecutionCompleted` / `OnGrabDamage`），见 [docs/02 · BPI_Execution](02-player.md)。
 
 > **命中特效（攻击方分流）**：敌人攻击命中后，`BPC_AttackTrace` 按目标 `BPI_Attribute.ReceiveDamage` 的返回值分流，经 `BPI_Effect.PlayEffectByTransform` 在命中点瞬发：完美闪避 / 无敌帧不播、`Blocked` → `BlockSpark`、其余 → `HitSpark`；`FTransform` 由 `Make Transform(ImpactPoint, ImpactNormal→Rotator)` 构造。玩家侧同理由 `BPC_Combat` 处理。
 

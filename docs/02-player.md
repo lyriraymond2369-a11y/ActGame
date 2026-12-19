@@ -160,10 +160,11 @@ Tick 每帧：
 | TryGuard         | /    | bool          | 格挡入口：`CanGuard`（CD + 受控）+ 状态查重 + 进状态 + `EnterGuard`。**门槛统一在这里，玩家蓝图不存变量** |
 | OnKnockDownLoopStarted | / | / | 击倒蒙太奇进入 Loop 段的通知（由 `AN_KnockDownLoopStart` 触发）：置位 + 启动躺地计时器 |
 | HandleKnockDownCompleted | / | / | 击倒收尾（**接口化**，供投技/处决演出结束后直接调用）：清计时器/标志 + `ReliefPosture` + `UpdateGuardCD` + `ReliefLocomotion`。开头有状态守卫（仅 `KnockDown` 放行） |
-| DoExecution | Actor（TargetActor） | / | 处决入口（攻击者侧，玩家）。**现状**：对 `CanBeGrabbed` 为真的目标发起处决，与敌人 `BPC_AttackTrace.HandleGrabTransition` 对称，**仅非受控状态可调**。**设计定稿（2026.12.17，待实施）**：入口改为先做初级过滤（敌人身份 / 存活），再由新增【内部函数】`JudgeExecuteType(TargetActor)` 判型（正常倒地处决优先 → 背刺 → `None`），并按 `E_ExecutionType` 分流；正常处决资格不再在初级过滤里判断，详见 [14，玩家背刺处决设计](14-backstab-design.md) |
+| DoExecution | Actor（TargetActor） | / | 处决入口（攻击者侧，玩家）。对 `CanBeGrabbed` 为真的目标发起处决，与敌人 `BPC_AttackTrace.HandleGrabTransition` 对称，**仅非受控状态可调**。**2026.12.19 已实施**：入口先做初级过滤（敌人身份 / 存活），再由【内部函数】`JudgeExecuteType(TargetActor)` 判型（正常倒地处决优先 → 背刺 → `None`），按 `E_ExecutionType` 分流；正常处决资格不再在初级过滤里判断，详见 [14，玩家背刺处决设计](14-backstab-design.md) |
 | OnGrabLoopStarted | / | / | 处决蒙太奇进入 Loop 段的通知（由 `AN_GrabLoopStart` 触发，双路探测 `BPC_AttackTrace` / `BPC_Combat`） |
 | SetPierceWindow | bool（bActive） | / | 冲刺斩穿刺窗口开关：`true` 时玩家胶囊体对 `Enemy` 物体通道设为 `Ignore`，可穿过敌人；冲刺斩 Box Trace 继续执行多目标判定，各敌人仅结算一次伤害；冲刺结束后恢复为 `Block`；墙壁、地面等环境碰撞不受影响；冲刺窗口被打断或受击/击倒时自动关闭 |
-| `OnGrabDamage`（设计新增·待实施） | / | / | **尚未创建**。背刺攻方 `Montage_Stealth_Applier` 打击帧 `AN_GrabDamage` 玩家路径的伤害入口：`BPC_Combat` 对本次背刺做一次性伤害结算（防重），受方不承担伤害通知。`AN_GrabDamage` 设计为双路分发（敌人仍走 `BPI_AttackTrace.OnGrabDamage`，玩家走本接口）；实施后 `BPI_Combat` 13 → 14、合计 150 → 151。见 [14](14-backstab-design.md)。**当前 BPI_Combat 仍为 13 个函数** |
+
+> **`OnGrabDamage` 不在 `BPI_Combat`。** 2026.12.17 设计稿曾计划加在这里，实际实施（2026.12.19）落在 **`BPI_Execution.OnGrabDamage()`**（`BPC_Combat` 与 `BPC_AttackTrace` 双端实现），`BPI_Combat` 仍为 13 个函数。见下文 BPI_Execution。
 
 > **位移不再经过 Combat。** `ANS_Move` 直接调 `BPI_Motor.StartMotion` / `StopMotion`，
 > Combat 只负责在动作开始时用 `SetMotionProfile` 下发速度和方向。
@@ -188,14 +189,17 @@ Tick 每帧：
 
 #### （7）BPI_Execution
 
-> 处决受害者（victim）端接口，共 4 个函数。**敌人作为受害者由 `BPC_AttackTrace` 实现，玩家作为受害者由 `BPC_Combat` 实现**（见 [3，EnemyBase](03-enemy.md)）。攻击发起方走 `BPI_Combat.DoExecution`（玩家）或 `BPC_AttackTrace` 的处决入口（敌人）。
+> 处决受害者（victim）端接口，**2026.12.19 起共 5 个函数**（原 4 个，新增 `OnGrabDamage`）。**敌人作为受害者由 `BPC_AttackTrace` 实现，玩家作为受害者由 `BPC_Combat` 实现**（见 [3，EnemyBase](03-enemy.md)）。攻击发起方走 `BPI_Combat.DoExecution`（玩家）或 `BPC_AttackTrace` 的处决入口（敌人）。
 
 | 方法名                     | 输入              | 输出   | 作用                                                        |
 | ----------------------- | --------------- | ---- | --------------------------------------------------------- |
 | CanBeGrabbed            | /               | bool | 受害者端判定当前是否可被处决（状态 / 无敌 / 生命等条件）                             |
 | PlayExecutionVictim     | FName（RowName）  | /    | 受害者侧按 `DT_Executions` 行播放处决受击蒙太奇（纯播放器，无返回值；`StartSectionName` 指定起始段） |
 | JumpExecutionToEnd      | /               | /    | 受害者侧跳到处决结束段（`EndSectionName`）                               |
-| HandleExecutionCompleted | /              | /    | 受害者侧处决收尾（状态守卫 + 收尾回流）；**若此时已死亡则直接走死亡动画，不执行后续逻辑**            |
+| HandleExecutionCompleted | /              | /    | 受害者侧处决收尾（状态守卫 + 收尾回流）。**2026.12.19：受害者此时若已死亡，只清处决记录，不得重播死亡蒙太奇、不得重复溶解**（死亡收尾统一走 `BPI_CharacterBase.PlayDeadEffect`） |
+| OnGrabDamage            | /               | /    | **2026.12.19 新增**，处决 / 投技打击帧伤害结算的统一入口（`AN_GrabDamage` 只调它）。`BPC_Combat`（玩家攻方）与 `BPC_AttackTrace`（敌人攻方）**双端实现**；原 `BPI_AttackTrace.OnGrabDamage` 已移除。玩家侧只对本次有效的处决 / 背刺演出实例响应（判型为 `Backstab`、目标有效且存活、单次结算守卫防重），经目标 `BPI_CharacterBase.GetAttributeComponent` → `BPI_Attribute.ReceiveExecutionDamage(1.0)` 结算，**通知内不重复播死亡 / RagDoll / 溶解**。签名以编辑器面板为准 |
+
+> **`OnGrabDamage` 的落点与 2026.12.17 设计稿不同**：设计稿计划加在 `BPI_Combat`，实际落在 `BPI_Execution`（接口数 `BPI_Execution` 4 → 5、`BPI_AttackTrace` 9 → 8、`BPI_CharacterBase` 12 → 15，合计 150 → 153）。
 
 #### （8）BPI_PlayerController
 
@@ -429,5 +433,5 @@ HandleKnockDownCompleted()（BPI_Combat 接口）
    → 少任一步都会出现「重开后不能移动 / 攻击」
 ```
 
-> **死亡溶解**：死亡蒙太奇 `On Completed` 同时调 `BPI_Effect.StartDissolve(Duration)` 启动骨骼网格体溶解（各材质槽生成 MID，`NS_Dissolve` 的 `Dissolve` 参数 1→0，灰尘只在边缘出现）。**玩家尸体保留并与死亡 UI 对齐；敌人溶解完销毁 Actor。**
+> **死亡收尾（2026.12.19 统一）**：玩家被处决致死时 `E_DeathType = Execution`（死亡动画绑定置空，不参与正常死亡动画分派；`None` 仍只表示「无 / 未设置」）。死亡蒙太奇与处决受方蒙太奇共用两端通用通知 `AN_DeathToRagdoll`（`Code/AnimNotify/`）→ 守卫 `IsCharacterDead` → `BPI_CharacterBase.StartRagdoll()`；随后统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead`，非致死演出空跑）播放死亡特效并**按定时销毁玩家蓝图 —— 玩家不再保留尸体**。`BPI_Effect.StartDissolve` 仍由特效层提供。⚠️ 死亡 UI 弹出与定时销毁的先后、销毁时长以编辑器为准；处决死亡无死亡蒙太奇时，死亡 UI 依赖上文的「蒙太奇未完成」兜底。收尾链详见 [docs/01 · 死亡 / 处决物理收尾链](01-character-base.md)。
 

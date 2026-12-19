@@ -20,6 +20,7 @@
 | GetAttributeComponent      | /                            | BPC_Attribute 对象引用         | 获取角色的 BPC_Attribute      |
 | GetCombatFeedbackComponent | /                            | BPC_CombatFeedBack 对象引用    | 获取角色的 BPC_CombatFeedBack |
 | GetMotorComponent          | /                            | BPC_Motor 对象引用             | 获取角色的 BPC_Motor          |
+| GetEffectComponent         | /                            | BPC_Effect 对象引用            | 获取角色的 BPC_Effect（特效层）。**2026.12.19 起确认为 `BPI_CharacterBase` 接口函数**（此前文档标为待确认） |
 | GetMotionWarpingComponent  | /                            | MotionWarping 组件引用          | 获取角色的动作扭曲组件（处决/投技对齐用） |
 | GetCharacterMovement       | /                            | CharacterMovementComponent | 获取角色的移动组件                |
 | GetMeshComponent           | /                            | SkeletalMeshComponent      | 获取角色的骨骼网格体组件             |
@@ -29,9 +30,13 @@
 | ApplyImpulse               | Vector3，XYOverride，ZOverride | /                          | 按状态计算当前应施加的冲量            |
 | IsCharacterDead            | /                            | bool                       | 角色是否死亡。**内部即返回 `BPI_Attribute.IsDead`**，只是为 GameState 等全局层提供便捷入口（与 `IsDead` 同源） |
 | IsHostile                  | Actor（Other）                 | bool                       | 判断 Other 是否为敌对。**对方未实现本接口 / 同队 → false**。在 `BP_Player` 与 `BP_EnemyBase` 各实现一份 |
+| StartRagdoll               | /                            | /                          | **2026.12.19 新增**。把角色 Mesh 切到 Ragdoll 物理模拟；由两端通用通知 `AN_DeathToRagdoll`（`Code/AnimNotify/`）在确认 `IsCharacterDead` 后调用。签名以编辑器面板为准 |
+| PlayDeadEffect             | /                            | /                          | **2026.12.19 新增**。死亡收尾统一入口：守卫 `IsDead`（非致死的投技 / 普通演出空跑），播放死亡特效并按定时销毁角色蓝图（玩家与敌人两端相同）。由 `AN_DeathToRagdoll` 通知链调用，**不再新增专用通知**。签名与定时时长以编辑器面板为准 |
 
 > **这里是全部「取组件 / 取引用」的唯一入口。**
 > `BPI_Player` 与 `BPI_EnemyBase` 不再重复声明 `GetMesh` / `GetHitBox` / `GetWeapon` / `GetAttributeComponent`，写蓝图时统一从基类接口取。
+
+> **函数数：15**（2026.12.19 起；此前 12）。新增 `GetEffectComponent` / `StartRagdoll` / `PlayDeadEffect`，已按编辑器「我的蓝图 → 函数」面板核实。
 
 #### （2）BPI_Attribute
 
@@ -54,7 +59,7 @@
 | NotifyDodgeStart | float（Time）                          | /                      | 记录闪避起手时刻，供完美闪避窗口判定使用                            |
 | SetInvincible    | bool（bInvincible）                     | /                      | 开关无敌。由 `ANS_IFrame` 的 Begin / End 调用              |
 | EndPerfectDodge  | /                                     | /                      | 完美闪避收尾：若仍在无敌则关无敌并补一段尾巴。由 Combat 调用 |
-| ReceiveExecutionDamage | float（HealthPercent）   | bool（bDead）          | 处决/投技专用伤害：按 MaxHealth × HealthPercent 直扣，不走防御减免；生命值变化后广播 OnHealthChanged |
+| ReceiveExecutionDamage | float（HealthPercent）   | bool（bDead）          | 处决/投技专用伤害：按 MaxHealth × HealthPercent 直扣，不走防御减免；生命值变化后广播 OnHealthChanged。**2026.12.19 起打击帧统一由 `BPI_Execution.OnGrabDamage()` 调用**（`BPC_Combat` 玩家攻方 / `BPC_AttackTrace` 敌人攻方双端实现），通知内不重复播死亡 / RagDoll / 溶解 |
 | GetHealthPercent | /                                   | float（0~1）            | 当前血量比例，供 HUD 等 UI 层读取（不暴露原始值）             |
 | GetPosturePercent| /                                   | float（0~1）            | 当前架势比例，供 HUD 等 UI 层读取（不暴露原始值）             |
 | GetIsInvincible  | /                                   | bool（bInvincible）      | 当前是否处于无敌（含完美闪避尾巴）。**只读**，供调试可视化与表现层查询；写入仍只走 `SetInvincible` |
@@ -244,9 +249,10 @@ PlayPerfectDodgeEndSound() 【内部函数】
 >
 > **⚠️ 待核对**：`PlayEffect` 第 3 个 `bool` 参数及 `SceneComponent` / `Name` 的具体语义（如是否覆盖 `ST_EffectData.bAttachDefault`、挂接组件与 Socket 名）以 `BPC_Effect` 蓝图函数面板为准。
 >
-> **⚠️ 取组件**：接口总览未新增 `GetEffectComponent`（`BPI_CharacterBase` 仍为 11），调用方如何取得目标角色的 `BPC_Effect` 需确认；若需经基类获取，应补 `BPI_CharacterBase` 函数并同步接口总数。
+> **取组件（已确认）**：`GetEffectComponent` 已是 `BPI_CharacterBase` 的接口函数（2026.12.19 核实，接口数 12 → 15 的一部分），调用方统一经基类接口取目标角色的 `BPC_Effect`。
 >
-> **溶解驱动（死亡）**：`BPC_Combat`（玩家）/ `BPC_AttackTrace`（敌人）在死亡蒙太奇 `On Completed` 处调 `StartDissolve(Duration)`。`BPC_Effect` 对 Mesh 各材质槽创建 MID，逐帧驱动材质与 `NS_Dissolve` 的 `Dissolve` 参数 1→0，灰尘只在溶解边缘出现；溶解完 `Deactivate` 并销毁组件。**敌人溶解完销毁 Actor；玩家尸体保留并与死亡 UI 对齐。** 敌人侧先由 `AN_Enemy_DeathToRagdoll` 切 Ragdoll，再走溶解。
+> **溶解驱动（死亡，2026.12.19 统一收尾）**：死亡与处决致死的收尾统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead`，非致死的投技 / 普通演出空跑），由它播放死亡特效并按定时销毁角色蓝图；Ragdoll 由两端通用通知 `AN_DeathToRagdoll`（`Code/AnimNotify/`，死亡蒙太奇与处决受方蒙太奇共用）在确认 `IsCharacterDead` 后调 `BPI_CharacterBase.StartRagdoll` 切换。`BPI_Effect.StartDissolve` 仍由特效层提供（对 Mesh 各材质槽创建 MID，逐帧驱动材质与 `NS_Dissolve` 的 `Dissolve` 参数 1→0，灰尘只在溶解边缘出现，溶解完 `Deactivate` 并销毁组件）。**玩家与敌人两端都按定时销毁（玩家不再保留尸体）**；死亡 UI 与销毁时机的先后、收尾内部节点顺序以编辑器为准。
+> ⚠️ 旧文档写的 `AN_Enemy_DeathToRagdoll` 在工程内不存在，实际资产是 `Code/AnimNotify/AN_DeathToRagdoll`。
 >
 > **`PlayEffect` vs `PlayEffectByTransform`**：`PlayEffect` 为附着式（挂到组件 / Socket、跟随），适合持续 / 附着类特效；`PlayEffectByTransform` 为世界位置 + 朝向瞬发（`FTransform`），适合命中火花等一次性世界特效。命中分流规则（完美闪避 / 无敌不播、`Blocked`→`BlockSpark`、其余→`HitSpark`）见 [docs/02](02-player.md)（玩家）/ [docs/03](03-enemy.md)（敌人）。
 
@@ -315,6 +321,8 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | Execution | 处决致死    |
 
 > **共 5 个值，追加在末尾。** 玩家侧用于选 `DT_Reactions` 的 `Death_*` 蒙太奇；敌人侧写小黑板 `DeathType`，供 `BTT_PlayEnemyDeath` 选 `DT_EnemyReactions` 的死亡行。
+>
+> **2026.12.19 调整**：处决死亡类型改用 `E_DeathType.Execution`（**不再借用 `None` 的空值保护语义**，`None` 仍只表示「无 / 未设置」）；`Execution` 的死亡动画绑定置空，处决死亡**不参与正常死亡动画分派**；`BPC_AI` / `BT_EnemyBase` / `BTT_PlayEnemyDeath` 的死亡分支随之调整，处决死亡不再依赖行为树每帧轮询去播死亡蒙太奇。具体绑定与分支节点以编辑器为准。
 
 ##### 六，E_EffectType（特效类型）
 
@@ -394,6 +402,45 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | LifeSpan     | 生命周期秒数（0 表示由资产自定）                          |
 
 > `DT_Effects` 以 `E_EffectType` 为行，行结构即 `ST_EffectData`。字段类型与默认值以编辑器结构体为准。
+
+### 3）死亡 / 处决物理收尾链（2026.12.19 统一）
+
+普通死亡与处决死亡**共用同一个收尾口**，不再为处决单开通知或单开死亡动画分派。
+
+```text
+① 致死来源
+   普通受击致死 → E_DeathType = LightHit / HeavyHit / KnockDown（走既有死亡蒙太奇分派）
+   处决 / 背刺致死 → E_DeathType = Execution（死亡动画绑定置空，不参与正常死亡动画分派）
+                     伤害唯一入口：BPI_Execution.OnGrabDamage()
+                       → 目标 BPI_CharacterBase.GetAttributeComponent
+                       → BPI_Attribute.ReceiveExecutionDamage(1.0)
+                     通知内不重复播死亡 / RagDoll / 溶解
+
+② 物理收尾（两端通用通知）
+   AN_DeathToRagdoll（Code/AnimNotify/，死亡蒙太奇与处决受方蒙太奇共用）
+     → Owner Cast BPI_CharacterBase
+     → IsCharacterDead 守卫
+     → BPI_CharacterBase.StartRagdoll()
+
+③ 统一收尾口
+   BPI_CharacterBase.PlayDeadEffect（BP_Player / BP_EnemyBase 各实现一份）
+     → 守卫 IsDead（非致死的投技 / 普通演出空跑）
+     → 播放死亡特效 + 按定时销毁角色蓝图（玩家与敌人两端相同）
+     → 不再新增专用通知
+
+④ 攻击者侧收尾
+   HandleExecutionCompleted：受害者已死时只清处决记录，
+   不得重播死亡蒙太奇、不得重复溶解
+```
+
+**要点：**
+
+```
+① 处决死亡不再借用 E_DeathType.None —— None 只表示「无 / 未设置」
+② 处决死亡不再依赖行为树每帧轮询去播死亡蒙太奇（BPC_AI / BT_EnemyBase / BTT_PlayEnemyDeath 已随之调整）
+③ 玩家与敌人走同一条收尾链；玩家同样按定时销毁（不再保留尸体）
+④ 收尾内部节点顺序、定时时长、死亡 UI 与销毁的先后以编辑器为准
+```
 
 ---
 

@@ -1,6 +1,6 @@
 # 14，玩家背刺处决设计（DESIGN-BACKSTAB）
 
-> 任务包：[DESIGN-BACKSTAB](tasks/DESIGN-BACKSTAB.md)。设计决定已由用户确认（2026.12.17），尚未实施、未执行 PIE。本稿记录设计，不修改 `.uasset`。当前接口总数仍为 150；实施时新增【接口】`BPI_Combat.OnGrabDamage()`，届时接口总数预计 150 → 151。资产操作由用户在编辑器完成。
+> 任务包：[DESIGN-BACKSTAB](tasks/DESIGN-BACKSTAB.md)。设计决定已由用户确认（2026.12.17）；**已于 2026.12.19 由用户在编辑器实施并跑通**（见文末「实施结果」）。本稿保留设计原文，其中两处与实际落点不同，已在对应位置标注：`OnGrabDamage()` 实际落在 `BPI_Execution`（而非 `BPI_Combat`），`AN_GrabDamage` 改为统一走 `BPI_Execution.OnGrabDamage`（而非按 Owner 双路分发到两个接口）。当前接口总数 **153**（原 150）。
 
 ## 设计概要
 
@@ -88,7 +88,7 @@ BPC_Combat.DoExecution(TargetActor)
 - 复用 `DT_Executions`，新增 `Backstab` 行，攻方 `Montage_Stealth_Applier`，受方 `Montage_Stealth_Applyee`。在编辑器核对 Skeleton、攻受角色、Slot、根运动、Section、Motion Warping 与对齐偏移。不要再以 `Montage_Paired_Stealth_*` 为主方案。
 - 复用既有双人处决播放与完成流程。进入背刺分支后保存本次目标和行名，确保中断、Montage 失败、受害者死亡都能按既有收尾规则清理状态、无敌、对齐和时间缩放。
 - 普通敌人必杀，`ExecutionHealthPercent = 1.0`。精英暂不进入背刺分支。伤害使用既有【接口】`BPI_Attribute.ReceiveExecutionDamage(HealthPercent)`，不走普通 `ReceiveDamage`、破韧或架势伤害链。
-- 在攻方 `Montage_Stealth_Applier` 打击帧放置 `AN_GrabDamage`。当前 `AN_GrabDamage` 是敌人专用，需要扩展为双路分发：敌人仍调 `BPI_AttackTrace.OnGrabDamage()`，玩家攻方调新增【接口】`BPI_Combat.OnGrabDamage()`。`BPC_Combat` 对当前背刺演出做一次性伤害结算，重复通知不得重复扣血。受方不承担伤害通知。
+- 在攻方 `Montage_Stealth_Applier` 打击帧放置 `AN_GrabDamage`。**实施落点（2026.12.19）**：`AN_GrabDamage` 改为统一调 `BPI_Execution.OnGrabDamage()`（`BPC_Combat` / `BPC_AttackTrace` 双端实现，原 `BPI_AttackTrace.OnGrabDamage` 已移除）；通知沿用 `AN_GrabLoopStart` 的双路探测取组件，Cast 目标为接口 `BPI_Execution`。`BPC_Combat` 对当前背刺演出做一次性伤害结算，重复通知不得重复扣血。受方不承担伤害通知。（设计原文：敌人仍调 `BPI_AttackTrace.OnGrabDamage()`，玩家攻方调新增【接口】`BPI_Combat.OnGrabDamage()` —— 未采用）
 - 用户确认复用处决 FOV、双方顿帧、局部慢速。现有反馈接口沿用，顿帧与慢速遵循 README 规范串行并恢复原始时间膨胀。具体调用点与参数在实施时核对，不新增表现系统。
 - 背刺完全静默。背刺逻辑不调用 `Report Noise Event`，不主动唤醒周围敌人，不给周围敌人写 `AI_HandleHit`。音效反馈仍可通过已存在的处决反馈播放，但不附带感知噪声事件。
 
@@ -98,15 +98,18 @@ BPC_Combat.DoExecution(TargetActor)
 
 ## 接口与资产清单
 
-### 新增设计项（待人工实施）
+### 新增设计项（2026.12.19 已实施）
 
 | 项目 | 类型 | 归属 | 接口计数 |
 | --- | --- | --- | --- |
 | `E_ExecutionType` | 蓝图枚举 | **已创建**：`Code/Enum/E_ExecutionType`（与 `E_Team` 同目录，CharacterBase 层枚举）；`None`、`Normal`、`Backstab`，空值保护值按项目枚举规则放置，其他值只追加 | 不计接口 |
 | `JudgeExecuteType(TargetActor)` | 【内部函数】 | `BPC_Combat` | 不计接口 |
-| `OnGrabDamage()` | 【接口】 | `BPI_Combat`，由 `BPC_Combat` 实现，供 `AN_GrabDamage` 玩家路由调用 | +1，150 → 151 |
-| `AN_GrabDamage` 双路分发 | 动画通知资产逻辑 | `BPI_AttackTrace.OnGrabDamage` / `BPI_Combat.OnGrabDamage` | 复用已有接口 + 新接口 |
+| `OnGrabDamage()` | 【接口】 | **实际落在 `BPI_Execution`**（`BPC_Combat` / `BPC_AttackTrace` 双端实现），供 `AN_GrabDamage` 调用；原 `BPI_AttackTrace.OnGrabDamage` 移除。设计原文写的是 `BPI_Combat` | `BPI_Execution` 4 → 5、`BPI_AttackTrace` 9 → 8 |
+| `AN_GrabDamage` 统一入口 | 动画通知资产逻辑 | 统一调 `BPI_Execution.OnGrabDamage`（双路探测取组件，Cast 目标为接口） | 复用并迁移接口 |
 | `DT_Executions.Backstab` | 数据行 | `DT_Executions` / `ST_GrabMoveData` | 不计接口 |
+| `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll` | 【接口】 | `BPI_CharacterBase`（死亡 / 处决收尾统一链的配套函数，非背刺专属） | `BPI_CharacterBase` 12 → 15 |
+
+> 合计接口数 **150 → 153**（已按编辑器「我的蓝图 → 函数」面板核实）。
 
 `E_ExecutionType` 已创建为**蓝图枚举**（`Code/Enum/E_ExecutionType`，与 `E_Team` 同目录）。处决类型是所有角色共用的分类结果，归 **CharacterBase 层枚举**（见 [docs/01](01-character-base.md)），不放进 Player 专属枚举。当前分支消费方是蓝图 `BPC_Combat`，枚举承担蓝图 Switch 分流，不需要 C++ 反射或原生逻辑；符合蓝图资产配置层职责。值为 `None`、`Normal`、`Backstab`，实际枚举顺序以编辑器为准，并按规范只追加，不插入已有值中间。C++ 若未来需要直接消费，再独立评估迁移。
 
@@ -119,8 +122,7 @@ BPC_Combat.DoExecution(TargetActor)
 | Combat → CharacterBase | `BPI_CharacterBase.IsHostile(Target)` / `IsCharacterDead()` / `GetAttributeComponent()` | 初级目标过滤与取属性组件。 |
 | Combat → Attribute | `BPI_Attribute.IsDead()` / `ReceiveExecutionDamage(HealthPercent)` | 存活判断与背刺伤害。具体初级过滤的现有节点以蓝图核对。 |
 | Combat → EnemyBase / AI | `BPI_EnemyBase.GetAIComponent()`、`BPI_AI.AI_GetAIState()` | 判断敌人是否 `Idle`。不读取 `AI_GetCurrentTarget()`。 |
-| 通知 → 玩家 Combat | **新增** `BPI_Combat.OnGrabDamage()` | 在攻方打击帧执行背刺伤害。 |
-| 通知 → 敌人 AttackTrace | `BPI_AttackTrace.OnGrabDamage()` | 保持既有敌人攻击通知链路。 |
+| 通知 → 攻方（玩家 / 敌人） | **实际** `BPI_Execution.OnGrabDamage()`（双端实现） | 在攻方打击帧执行处决 / 背刺伤害。 |
 | Combat → 敌人 AttackTrace / Execution | `BPI_EnemyBase.GetAttackTraceComponent()`、`BPI_Execution.PlayExecutionVictim(RowName)` | 复用受害者 Montage 播放和处决收尾。 |
 | Combat → 反馈组件 | `BPI_CharacterBase.GetCombatFeedbackComponent()`、`BPI_CombatFeedBack` 既有处决反馈函数 | 复用顿帧、局部慢速、命中音与相机路由。 |
 
@@ -137,8 +139,19 @@ BPC_Combat.DoExecution(TargetActor)
 □ Idle 分支不再单独查询 AI_GetCurrentTarget；不加入高度差或玩家朝向条件
 □ 两种类型均不成立返回 None，不启动动画、不结算伤害；玩家 Exec 能按既有路径恢复
 □ Backstab 点名播放，不进入正常处决或敌人投技随机池
-□ AN_GrabDamage 敌人原路不回归，玩家路径调用 BPI_Combat.OnGrabDamage，重复通知只结算一次
+□ AN_GrabDamage 统一走 `BPI_Execution.OnGrabDamage`（双端实现），重复通知只结算一次
 □ Backstab 行只对普通敌人生效，一击必杀；精英暂时不能触发
 □ 完全静默：无 Report Noise Event、无周边 AI_HandleHit / 主动唤醒
 □ 处决 FOV、双方顿帧、局部慢速按既有链路生效且正确恢复
 ```
+
+## 实施结果（2026.12.19）
+
+资产侧由用户在编辑器手动完成并已跑通（处决伤害与处决致死物理收尾）；本节只记录与设计稿的差异与当前口径，逐条验收勾选未在文档留档。
+
+- **伤害入口落点变了**：`OnGrabDamage()` 落在 `BPI_Execution`（`BPC_Combat` / `BPC_AttackTrace` 双端实现），`BPI_AttackTrace.OnGrabDamage()` 移除；`AN_GrabDamage` 统一走 `BPI_Execution.OnGrabDamage`。
+- **通知不再按 Owner 分叉**：沿用 `AN_GrabLoopStart` 的双路探测（先 `GetAttackTraceComponent`、为空再 `GetCombatComponent`），Cast 目标为接口 `BPI_Execution`。
+- **伤害结算**：`BPC_Combat` 只对本次有效的处决 / 背刺演出实例响应（判型 `Backstab`、目标有效且存活、单次结算守卫防重），经目标 `BPI_CharacterBase.GetAttributeComponent` → `BPI_Attribute.ReceiveExecutionDamage(1.0)`；通知内不重复播死亡 / RagDoll / 溶解。
+- **处决 / 死亡物理收尾统一**：处决死亡用 `E_DeathType.Execution`（死亡动画绑定置空，不参与正常死亡动画分派，`None` 仍只表示「无 / 未设置」）；`AN_DeathToRagdoll`（`Code/AnimNotify/`）为两端通用通知；收尾统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead` → 死亡特效 → 定时销毁，玩家与敌人两端相同）；攻击者 `HandleExecutionCompleted` 在受害者已死时只清处决记录。
+- **接口数**：`BPI_Execution` 4 → 5、`BPI_AttackTrace` 9 → 8、`BPI_CharacterBase` 12 → 15（新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`），合计 **150 → 153**。
+- **待核对**：玩家死亡 UI 弹出与 `PlayDeadEffect` 定时销毁的先后；`PlayDeadEffect` / `StartRagdoll` 的精确签名；`BTT_PlayEnemyDeath` / `BPC_AI` 死亡分支的节点级改动。详见 [docs/12 ⑲](12-audit.md)。

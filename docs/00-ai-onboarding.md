@@ -8,12 +8,13 @@
 - **本项目已从纯蓝图转为「蓝图 + C++」混合项目**（2026.12.13 启用 C++ 模块，试点链路已在编辑器中跑通）。
 - 后续**逻辑优先用 C++ 实现**（Decorator / Task / Service / 组件逻辑等）；**蓝图只作资产与配置层**（蒙太奇、数据表、枚举、结构体、动画通知、行为树资产）。
 - **AI 一律不直接编辑任何 `.uasset`**，也不通过 unreal-mcp 或任何自动化方式写蓝图；涉及蓝图的步骤一律写成「人在编辑器里的操作指引」，由用户手动执行。详见 README 规范第 10 条。
-- 接口计数基线：**150**（C++ 试点与 Crush 均未改变接口总数）。玩家背刺设计定稿（2026.12.17）实施时预计新增 `BPI_Combat.OnGrabDamage()` → 151，**当前仍为 150**，见 `docs/14-backstab-design.md`。
+- 接口计数基线：**153**（2026.12.19 处决伤害接入 + 处决 / 死亡物理收尾统一后；此前为 150）。本次变化：`BPI_Execution` 4 → 5（新增 `OnGrabDamage()`，`BPC_Combat` / `BPC_AttackTrace` 双端实现）、`BPI_AttackTrace` 9 → 8（原 `OnGrabDamage()` 移除）、`BPI_CharacterBase` 12 → 15（新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`）。注意：2026.12.17 设计稿曾预计把 `OnGrabDamage` 加在 `BPI_Combat`（151），**实际落点是 `BPI_Execution`**，写代码前以 README 接口总览为准。
+- 死亡收尾已统一（2026.12.19）：处决致死用 `E_DeathType.Execution`（其死亡动画绑定置空，不参与正常死亡动画分派，`None` 仍只表示「无 / 未设置」）；`AN_DeathToRagdoll`（`Code/AnimNotify/`）为两端通用通知，死亡蒙太奇与处决受方蒙太奇共用；收尾统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead`，非致死演出空跑），由它播放死亡特效并按定时销毁（玩家与敌人两端相同）。详见 `docs/01`、`docs/03`、`docs/06` 与 `docs/12` ⑲。
 
 ## 1. 先读（按顺序）
 
 1. `README.md` 的 **「规范」** 章节 —— 代码风格、分层职责、跨组件调用规则、命名约定；**特别看第 10 条「AI 执行边界：不直接编辑蓝图资产」** 与第 9 条「中间变量」。
-2. `README.md` 的 **「0，接口总览」** —— 现有全部 BPI 接口与函数数（当前合计 150）。这是**唯一 API 清单**。
+2. `README.md` 的 **「0，接口总览」** —— 现有全部 BPI 接口与函数数（当前合计 153）。这是**唯一 API 清单**。
 3. `README.md` 的 **「6，写蓝图时的三条硬规矩」** —— 战斗/动画/位移的分层边界。
 4. 与本次任务相关的 `docs/` 模块文档（见下方索引）。
 
@@ -65,7 +66,7 @@
 | `10-misc-features.md` | 其他功能（令牌、HUD 等） |
 | `11-run-maps.md` | 运行导图 |
 | `12-audit.md` | 校对差异清单 / 遗留问题 |
-| `14-backstab-design.md` | 玩家背刺处决设计（2026.12.17 定稿，待实施）：判定条件、优先级、演出与伤害、双路通知、接口与资产清单 |
+| `14-backstab-design.md` | 玩家背刺处决设计（2026.12.17 定稿，**2026.12.19 已实施**）：判定条件、优先级、演出与伤害、通知与接口落点（实际落在 `BPI_Execution.OnGrabDamage`） |
 | `16-atk-expand-design.md` | AI 招式扩展设计（Crush / Slam / Lunge）：选招、判定、资产需求、分阶段实施 |
 
 ## 6. 任务与分工

@@ -1,6 +1,6 @@
 # TASK DESIGN-BACKSTAB：玩家背刺效果设计
 
-> **状态：设计已完成（2026.12.17 用户确认定稿）** → [设计文档](../14-backstab-design.md)。本包未改任何资产 / 接口。后续执行见 [EXEC-02](EXEC-02-execution-completion.md)，其中包含背刺伤害与 `AN_GrabDamage` 扩展，并先补齐玩家 / 敌人处决死亡 RagDoll 设计再接线。
+> **状态：设计已完成（2026.12.17 用户确认定稿）→ [设计文档](../14-backstab-design.md)；已于 2026.12.19 由用户在编辑器实施并跑通**（执行包 [EXEC-02](EXEC-02-execution-completion.md)，实际落点与设计有差异，见 `docs/14` 文末「实施结果」与 `docs/12` ⑲）。本包本身未改任何资产 / 接口。
 
 - 执行者：Composer
 - 前置：无（受击感知 `AI_HandleHit` 已就绪可复用）
