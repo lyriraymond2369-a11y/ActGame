@@ -10,6 +10,7 @@
 - **AI 一律不直接编辑任何 `.uasset`**，也不通过 unreal-mcp 或任何自动化方式写蓝图；涉及蓝图的步骤一律写成「人在编辑器里的操作指引」，由用户手动执行。详见 README 规范第 10 条。
 - 接口计数基线：**153**（2026.12.19 处决伤害接入 + 处决 / 死亡物理收尾统一后；此前为 150）。本次变化：`BPI_Execution` 4 → 5（新增 `OnGrabDamage()`，`BPC_Combat` / `BPC_AttackTrace` 双端实现）、`BPI_AttackTrace` 9 → 8（原 `OnGrabDamage()` 移除）、`BPI_CharacterBase` 12 → 15（新增 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`）。注意：2026.12.17 设计稿曾预计把 `OnGrabDamage` 加在 `BPI_Combat`（151），**实际落点是 `BPI_Execution`**，写代码前以 README 接口总览为准。
 - 死亡收尾已统一（2026.12.19）：处决致死用 `E_DeathType.Execution`（其死亡动画绑定置空，不参与正常死亡动画分派，`None` 仍只表示「无 / 未设置」）；`AN_DeathToRagdoll`（`Code/AnimNotify/`）为两端通用通知，死亡蒙太奇与处决受方蒙太奇共用；收尾统一走 `BPI_CharacterBase.PlayDeadEffect`（守卫 `IsDead`，非致死演出空跑），由它播放死亡特效并按定时销毁（玩家与敌人两端相同）。详见 `docs/01`、`docs/03`、`docs/06` 与 `docs/12` ⑲。
+- 特效层现状（2026.12.19 `FX-00`）：`E_EffectType` 实际 **7 值**（`HitSpark` / `DeathDissolve` / `ExecutionBurst` / `SweepDust` / `TrailSlash` / `BlockSpark` / `None`）；`NS_ExecutionBurst`（`Code/VFX/Execution/`）与 `NS_SweepDust`（`Code/VFX/Sweep/`）两套一次性世界瞬发资产已落地，但 **`DT_Effects` 仍 3 行、`BPC_Effect.EffectTypeToName` 未补映射、调用点未接**（属 `FX-01`）——只加数据行不加映射会**静默不播**。详见 `docs/01` 「特效资产清单」与 `docs/12` ⑳。
 
 ## 1. 先读（按顺序）
 

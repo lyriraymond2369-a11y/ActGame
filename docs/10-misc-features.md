@@ -431,3 +431,28 @@ CanTransitionTo(NewState)
 
 ---
 
+### 9）一次性世界瞬发特效：处决爆发 / 横扫扬尘（`FX-00`，2026.12.19）
+
+与第 6 节「刀光」那类**持续 / 附着**特效相反，这两套是**一次性、世界位置瞬发**的 Niagara 系统，2026.12.19 由 `FX-00` 落地：
+
+```
+Code/VFX/Execution/NS_ExecutionBurst + M_ExecutionBurst   处决 / 背刺打击帧爆发
+Code/VFX/Sweep/NS_SweepDust        + M_SweepDust          敌人 Sweep 横扫挥出瞬间的脚前扬尘
+```
+
+**与刀光相反的三条设置（写错会直接失效）：**
+
+```
+① Loop Behavior = Once，Loop Duration 0.8s
+   循环系统在世界瞬发（SpawnSystemAtLocation + AutoDestroy）下会永久驻留
+② bLocalSpace = true，局部 +X = 传播正方向
+   刀光要求 Local Space = false（否则条带长度为 0）；这两套相反：粒子留在系统局部坐标，
+   随调用方传入的 Transform 整体转向 / 定位
+③ 不依赖 Socket / Skeletal 采样
+   因此可在任意世界位置独立生成，调用方只传 Make Transform(Location, Rotator, Scale = 1)
+```
+
+**尚未接入**：`DT_Effects` 仍 3 行（`HitSpark` / `TrailSlash` / `BlockSpark`），`BPC_Effect.EffectTypeToName` 也未补映射 —— 补行 + 映射 + 调用点属 `FX-01`；**只加数据行不加映射会静默不播**。完整资产规格与遗留 Warning 见 [docs/01 · 特效资产清单](01-character-base.md)。
+
+---
+

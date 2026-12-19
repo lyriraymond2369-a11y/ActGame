@@ -255,6 +255,8 @@ PlayPerfectDodgeEndSound() 【内部函数】
 > ⚠️ 旧文档写的 `AN_Enemy_DeathToRagdoll` 在工程内不存在，实际资产是 `Code/AnimNotify/AN_DeathToRagdoll`。
 >
 > **`PlayEffect` vs `PlayEffectByTransform`**：`PlayEffect` 为附着式（挂到组件 / Socket、跟随），适合持续 / 附着类特效；`PlayEffectByTransform` 为世界位置 + 朝向瞬发（`FTransform`），适合命中火花等一次性世界特效。命中分流规则（完美闪避 / 无敌不播、`Blocked`→`BlockSpark`、其余→`HitSpark`）见 [docs/02](02-player.md)（玩家）/ [docs/03](03-enemy.md)（敌人）。
+>
+> **查表链（2026.12.19 核对，`FX-01` 接入最容易漏的一步）**：`EffectTypeToName`（`Map<E_EffectType, Name>`）→ Map Find 出 `RowName` → `GetDataTableRowFromName(DT_Effects)` → `EffectData` → `SpawnSystemAttached` / `SpawnSystemAtLocation`（按 `bAttachDefault` / `bContinuous` / `LifeSpan`）。**只在 `DT_Effects` 加行、不在 `EffectTypeToName` 补映射 → Map Find 失败，特效静默不播（不报错、无日志）。**
 
 ### 2）CharacterBase 数据类型
 
@@ -332,12 +334,15 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | DeathDissolve  | 死亡溶解 |
 | ExecutionBurst | 处决爆发 |
 | SweepDust      | 横扫扬尘 |
+| TrailSlash     | 武器刀光（持续 / 两段式，由 `BPI_Effect.SetEffectActive` 开合） |
 | BlockSpark     | 格挡火花 |
 | None           | 空值保护（默认 / 无特效） |
 
-> **共 6 个值，追加在末尾。** 由 `PlayEffect` / `PlayEffectByTransform` 作为查 `DT_Effects` 的键；新增类型只在末尾追加，禁止插中间。`None` 作空值 / 默认保护；`PerfectBlockSpark` / `GuardBreakSpark` 暂缓（后续在末尾追加）。
+> **共 7 个值（2026.12.19 核对实际顺序）：`HitSpark`(0) / `DeathDissolve`(1) / `ExecutionBurst`(2) / `SweepDust`(3) / `TrailSlash`(4) / `BlockSpark`(5) / `None`(6)。** 由 `PlayEffect` / `PlayEffectByTransform` 作为查 `DT_Effects` 的键；新增类型只在末尾追加，禁止插中间。`None` 作空值 / 默认保护；`PerfectBlockSpark` / `GuardBreakSpark` 暂缓（后续在末尾追加）。
 >
-> **⚠️ 待确认**：武器刀光迁到特效层后由 `BPI_Effect.SetEffectActive` 开合，需要一个对应的 `E_EffectType` 值（如 `WeaponTrail`）；当前是否已加入该值以编辑器为准，若已加入请在表末尾补一行。
+> **旧表勘误（2026.12.19）**：本表原先只列 6 个值、**漏了 `TrailSlash`**；武器刀光对应的枚举值是 **`TrailSlash`**（不是 `WeaponTrail`），原「⚠️ 待确认：刀光迁到特效层后是否已加入 `E_EffectType` 值」由本次核对关闭。
+>
+> **资产状态**：`ExecutionBurst` / `SweepDust` 两个值的 Niagara 资产已由 `FX-00` 补齐（见文末「特效资产清单」），但 `DT_Effects` 行与调用点仍待 `FX-01`；`DeathDissolve` 无数据行（溶解走 `StartDissolve` 直连 `NS_Dissolve`）。
 
 ##### 七，E_ExecutionType（处决类型）
 
@@ -399,9 +404,10 @@ PlayPerfectDodgeEndSound() 【内部函数】
 | ------------ | ----------------------------------------- |
 | EffectAsset  | 特效资产引用（该类型要播放的 Niagara / 粒子）              |
 | bAttachDefault | 是否默认挂接到角色（false 则在世界固定位置生成）              |
+| bContinuous  | 是否持续 / 两段式特效（`true` 由 `SetEffectActive` 开合，`false` 为一次性瞬发） |
 | LifeSpan     | 生命周期秒数（0 表示由资产自定）                          |
 
-> `DT_Effects` 以 `E_EffectType` 为行，行结构即 `ST_EffectData`。字段类型与默认值以编辑器结构体为准。
+> `DT_Effects` 以 `E_EffectType` 为行，行结构即 `ST_EffectData`。**当前仍只有 3 行：`HitSpark` / `TrailSlash` / `BlockSpark`**（2026.12.19 核对）；`ExecutionBurst` / `SweepDust` 两行待 `FX-01` 补。字段类型与默认值以编辑器结构体为准（`bContinuous` 一行按 `FX-01` 2026.12.19 核对补入）。
 
 ### 3）死亡 / 处决物理收尾链（2026.12.19 统一）
 
@@ -441,6 +447,35 @@ PlayPerfectDodgeEndSound() 【内部函数】
 ③ 玩家与敌人走同一条收尾链；玩家同样按定时销毁（不再保留尸体）
 ④ 收尾内部节点顺序、定时时长、死亡 UI 与销毁的先后以编辑器为准
 ```
+
+### 4）特效资产清单（2026.12.19 `FX-00` 落地）
+
+`FX-00` 补齐 `E_EffectType` 中两个「有枚举值、无资产」的空位，**新增且仅新增 4 个资产**：
+
+| 资产 | 路径 | 说明 |
+| --- | --- | --- |
+| `NS_ExecutionBurst` | `/Game/Code/VFX/Execution/` | 处决 / 背刺打击帧爆发；3 个 GPU Sprite 发射器（`ExecutionAfterglow` / `BurstCore` / `BurstShards`），峰值 12+42+16 = 70 粒子（≤120） |
+| `M_ExecutionBurst` | `/Game/Code/VFX/Execution/` | `MSM_Unlit` + `Additive`；贴图复用 `/Game/Code/Textures/Realistic_VFX_Textures/T_Impact_Flare` |
+| `NS_SweepDust` | `/Game/Code/VFX/Sweep/` | 横扫扬尘；2 个 GPU Sprite 发射器（`SweepMist` / `SweepGrit`），峰值 24+16 = 40 粒子（≤80） |
+| `M_SweepDust` | `/Game/Code/VFX/Sweep/` | `MSM_Unlit` + `Translucent`；贴图复用 `/Game/Code/Textures/Infinity_VFX_Texture/Smoke/T_smokeSingle_01` |
+
+**两系统共同约定（`FX-01` 接线按此写）：**
+
+```
+① 一次性：Loop Behavior = Once，Loop Duration 0.8s，播完即结束
+   世界瞬发靠 SpawnSystem* + AutoDestroy 回收，循环系统会永久驻留
+② bLocalSpace = true，FixedBounds ±100cm
+   局部 +X = 传播正方向（爆发略向 +X 前冲；扬尘扇面沿局部 Y 展开）
+③ 不依赖 Socket / Skeletal 采样 → 可在任意世界位置独立 SpawnSystemAtLocation
+④ 只引用工程内贴图，无插件 / Marketplace 路径；编译 UpToDate、0 error
+```
+
+- `NS_ExecutionBurst` 参数：径向 outward 360~500cm/s + 前冲 50/55/28cm/s；`BurstCore` 尺寸 26~46、Lifetime 0.28~0.37；`ExecutionAfterglow` 尺寸 80~130、Lifetime 0.55~0.72（余波淡出）。
+- `NS_SweepDust` 参数：`SweepMist` 用 `BoxLocation` 24×150×10、Z 偏移 10cm（贴地扇面）；`SweepGrit` 另加 `GravityForce` −280cm/s²。
+
+**已知遗留（未修）**：5 条「GPU 发射器 + 动态边界」Warning（`Calculate Bounds Mode` 仍为 `Dynamic`，建议在发射器 Bounds 改为 `Fixed`，`FixedBounds` 已填）；`SweepMist` 横向扇面 150cm 压在规格下限（150~250cm）。
+
+> **本次不改**：`DT_Effects`（仍 3 行）/ `E_EffectType`（仍 7 值）/ `ST_EffectData` / `BPC_Effect`（四个受保护资产开工前后 SHA256 一致，git 亦显示未改动）。查表补行、`EffectTypeToName` 映射与调用点接入仍属 `FX-01`。不新增接口，接口数保持 **153**。
 
 ---
 

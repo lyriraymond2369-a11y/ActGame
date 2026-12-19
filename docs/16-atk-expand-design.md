@@ -147,7 +147,7 @@ Montage_Enemy_Slam
   ├─ ANS_AttackWarning       前摇 25%~100%
   ├─ ANS_Enemy_AttackWindow  后段单窗口
   └─（可选）ANS_Move：命中瞬间小幅后撤
-特效：地面环形预警（可用 Decal / Niagara） + 命中扬尘（复用 E_EffectType.SweepDust，DT_Effects 行待 FX-01 填）
+特效：地面环形预警（可用 Decal / Niagara） + 命中扬尘（复用 E_EffectType.SweepDust；资产 `NS_SweepDust` 已由 `FX-00` 于 2026.12.19 落地，`DT_Effects` 行与调用点仍待 `FX-01`）
 音效：起跳/起手闷响 + 下砸地面撞击（可参考 MS_Knockdown_Impact 的地面层，不强制新建）
 ```
 
@@ -315,7 +315,7 @@ Selector（攻击相关分支重排，其余不动）
 | --- | --- | --- |
 | 环形地面预警（Decal / Niagara） | Slam 可读性 | 360° 招式没有环形信号会显得「莫名其妙挨打」 |
 | 破防/下砸命中音效 | 两招打击感 | 破防可按现有 `PlayHitFeedback` 的 `BreakPoise` 分支反馈凑合；新音效属打磨项 |
-| 扬尘特效（SweepDust 行） | Slam 命中地面 | `E_EffectType.SweepDust` 枚举已在，`DT_Effects` 行待 FX-01 填；本设计只登记依赖，不抢 FX-01 范围 |
+| 扬尘特效（SweepDust 行） | Slam 命中地面 | `E_EffectType.SweepDust` 枚举已在，`NS_SweepDust` 资产已由 `FX-00` 落地（2026.12.19），`DT_Effects` 行与调用点仍待 `FX-01`；本设计只登记依赖，不抢 FX-01 范围 |
 
 ### 4.3 动画师需知
 

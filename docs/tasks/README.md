@@ -13,7 +13,8 @@
 | `CRUISE-03` | CRUISE-03-ai-patrol-interfaces.md | DeepSeek | CRUISE-01、CRUISE-02 | **已完成** |
 | `CRUISE-04` | CRUISE-04-move-speed.md | DeepSeek | 无（可与 01~03 并行） | **已完成** |
 | `CRUISE-05` | CRUISE-05-bt-patrol-subtree.md | Composer | CRUISE-01~04 全部完成 | **已完成** |
-| `FX-01` | FX-01-remaining-effects.md | DeepSeek | 无（需 Niagara 资产） | 待执行 |
+| `FX-00` | FX-00-niagara-assets.md | 用户手动（UE 编辑器 / 美术）+ Claude 出规格 | 无 | **已完成（2026.12.19）**：4 个资产落地（`NS_ExecutionBurst` / `M_ExecutionBurst` / `NS_SweepDust` / `M_SweepDust`）；遗留 5 条动态边界 Warning |
+| `FX-01` | FX-01-remaining-effects.md | DeepSeek | `FX-00` **已完成**（两套 Niagara 资产就绪） | 待执行（**阻塞已解除，2026.12.19**）：`DT_Effects` 补 2 行 + `EffectTypeToName` 映射 + 调用点 |
 | `CLEAN-01` | CLEAN-01-code-cleanup.md | DeepSeek | 无 | **已关闭（拆分）** |
 | `EXEC-01` | EXEC-01-enemy-execute-check.md | DeepSeek | 需编辑器在线 | **已完成** |
 | `EXEC-02` | EXEC-02-execution-completion.md | Composer + 用户编辑器操作 | `DESIGN-BACKSTAB` 已定稿；需编辑器审计 | **阶段 1 / 2 已由用户在编辑器实施并跑通（2026.12.19）**；剩余待核对项见 `docs/12` ⑲ |

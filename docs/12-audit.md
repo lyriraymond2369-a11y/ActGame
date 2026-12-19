@@ -242,6 +242,40 @@
    已同步文档：README（历史 / 总纲通知列表 / 接口总览 / 计划 #8 #9）、`docs/00`、`docs/01`、`docs/02`、
      `docs/03`、`docs/06`、`docs/14`、`docs/tasks/README.md`、`docs/tasks/EXEC-02-execution-completion.md`、
      `docs/tasks/DESIGN-BACKSTAB.md`
+   🔎 2026.12.19 复核（对 `.uasset` 只读扫描名表，非面板核对）：`BPI_Execution` 含 `OnGrabDamage`；
+     `BPI_AttackTrace` 已无 `OnGrabDamage`；`BPI_CharacterBase` 含 `GetEffectComponent` / `PlayDeadEffect` / `StartRagdoll`；
+     `AN_GrabDamage` 引 `BPI_Execution` + 双路探测（`GetAttackTraceComponent` / `GetCombatComponent`）、不再引 `BPI_AttackTrace`；
+     `AN_DeathToRagdoll` 为 `IsCharacterDead` 守卫 + `StartRagdoll`（内部不含 `PlayDeadEffect`，与「收尾口独立」口径一致）；
+     `E_DeathType` 含 `Execution`。文档侧无 `AN_Enemy_DeathToRagdoll` / `BPI_AttackTrace.OnGrabDamage` / 「玩家尸体保留」残留 —— 与本条一致
+
+⑳ FX-00 两套 Niagara 特效资产落地（2026.12.19，已实施）
+   资产由 Aura 在编辑器内产出，AI 侧只出规格并做只读核对；本条只同步文档。
+   新增且仅新增 4 个资产（路径与命名与 `FX-00` 任务包完全一致）：
+     /Game/Code/VFX/Execution/NS_ExecutionBurst + M_ExecutionBurst
+     /Game/Code/VFX/Sweep/NS_SweepDust        + M_SweepDust
+   两系统共同项：Loop Behavior = Once、Loop Duration 0.8s、bLocalSpace = true、FixedBounds ±100cm；
+     不依赖 Socket / Skeletal 采样（可任意世界位置 SpawnSystemAtLocation）；只引用工程内贴图、无插件 / Marketplace 路径；
+     编译 UpToDate、0 error
+   NS_ExecutionBurst：3 个 GPU Sprite 发射器（ExecutionAfterglow / BurstCore / BurstShards），峰值 70 粒子（≤120）
+   NS_SweepDust：2 个 GPU Sprite 发射器（SweepMist / SweepGrit），峰值 40 粒子（≤80）
+   受保护资产未改动：DT_Effects（仍 3 行）/ E_EffectType（仍 7 值）/ ST_EffectData / BPC_Effect
+     （开工前后 SHA256 一致，git 亦显示未修改）；不新增接口，接口数保持 153
+   ⚠ 遗留（未修）：5 条「GPU 发射器 + 动态边界」Warning（Calculate Bounds Mode 仍为 Dynamic，建议改 Fixed）；
+     SweepMist 横向扇面 150cm 压在规格下限（150~250cm）
+   ⚠ 待核对：预览 / PIE 逐条验收记录未留档，按「未执行」处理
+   ⚠ 待确认（工程配置）：工作区 `ActProject.uproject` 有一处**未提交**改动 —— `Plugins` 段新增启用 `Aura`（`SupportedTargetPlatforms: Win64 / Mac`）。
+     README「历史」2026.12.19 FX-00 行只写了「资产由 Aura 在编辑器内产出」，未提插件启用；是否保留 / 是否入库由用户决定，AI 不改 `.uproject`
+   📌 本次同步顺带修正的旧文档错误：
+     ① docs/01 的 E_EffectType 表只列 6 值、漏了 TrailSlash —— 实际 7 值
+        （HitSpark / DeathDissolve / ExecutionBurst / SweepDust / TrailSlash / BlockSpark / None）；
+        武器刀光对应的枚举值是 TrailSlash（不是 WeaponTrail），原「⚠️ 待确认」项关闭
+     ② docs/01 的 ST_EffectData 表缺 bContinuous 字段（实际 4 个字段）
+     ③ docs/01 未记 BPC_Effect 的查表链（EffectTypeToName → GetDataTableRowFromName → SpawnSystem*），
+        只加 DT 行不加映射会静默不播
+   FX-01 状态：资产阻塞解除，转「待执行」（DT_Effects 补 2 行 + EffectTypeToName 映射 + 调用点）
+   已同步文档：README（计划 #9）、`docs/01`（枚举表 / 结构体表 / 查表链 / 新增「特效资产清单」）、
+     `docs/10`（新增第 9 节：一次性世界瞬发特效）、`docs/16`（SweepDust 依赖状态）、
+     `docs/tasks/README.md`、`docs/tasks/FX-00-niagara-assets.md`、`docs/tasks/FX-01-remaining-effects.md`
 ```
 
 ---
